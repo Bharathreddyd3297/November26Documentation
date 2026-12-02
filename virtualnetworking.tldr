@@ -1439,9 +1439,9 @@
 			"typeName": "shape"
 		},
 		{
-			"x": -721.1496547963,
-			"y": -3977.754261984004,
-			"z": 0.8297697327136427,
+			"x": -443.7197833352139,
+			"y": -296.61426985352523,
+			"z": 0.8024367189474646,
 			"meta": {},
 			"id": "camera:page:page",
 			"typeName": "camera"
@@ -2099,6 +2099,72 @@
 			"typeName": "shape"
 		},
 		{
+			"x": 1312.324102582016,
+			"y": 643.0590342016042,
+			"rotation": 0,
+			"isLocked": false,
+			"opacity": 1,
+			"meta": {},
+			"id": "shape:4SD2WRMCOh77JyEzT6aV4",
+			"type": "text",
+			"props": {
+				"color": "black",
+				"size": "m",
+				"w": 97.703125,
+				"font": "draw",
+				"textAlign": "start",
+				"autoSize": true,
+				"scale": 1,
+				"richText": {
+					"type": "doc",
+					"attrs": {
+						"dir": "auto"
+					},
+					"content": [
+						{
+							"type": "paragraph",
+							"attrs": {
+								"dir": "auto"
+							},
+							"content": [
+								{
+									"type": "text",
+									"text": "Git "
+								}
+							]
+						},
+						{
+							"type": "paragraph",
+							"attrs": {
+								"dir": "auto"
+							}
+						},
+						{
+							"type": "paragraph",
+							"attrs": {
+								"dir": "auto"
+							}
+						},
+						{
+							"type": "paragraph",
+							"attrs": {
+								"dir": "auto"
+							},
+							"content": [
+								{
+									"type": "text",
+									"text": "git pull "
+								}
+							]
+						}
+					]
+				}
+			},
+			"parentId": "page:page",
+			"index": "b1wgLj",
+			"typeName": "shape"
+		},
+		{
 			"x": 2882.608226548675,
 			"y": 1945.944312326178,
 			"rotation": 0,
@@ -2513,9 +2579,11 @@
 			"typeName": "shape"
 		},
 		{
-			"editingShapeId": null,
+			"editingShapeId": "shape:4SD2WRMCOh77JyEzT6aV4",
 			"croppingShapeId": null,
-			"selectedShapeIds": [],
+			"selectedShapeIds": [
+				"shape:4SD2WRMCOh77JyEzT6aV4"
+			],
 			"hoveredShapeId": null,
 			"erasingShapeIds": [],
 			"hintingShapeIds": [],
@@ -5898,14 +5966,11 @@
 		{
 			"followingUserId": null,
 			"opacityForNextShape": 1,
-			"stylesForNextShape": {
-				"tldraw:geo": "rectangle",
-				"tldraw:color": "red"
-			},
+			"stylesForNextShape": {},
 			"brush": null,
 			"scribbles": [],
 			"cursor": {
-				"type": "cross",
+				"type": "default",
 				"rotation": 0
 			},
 			"isFocusMode": false,

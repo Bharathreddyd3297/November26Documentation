@@ -1,0 +1,1877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VEDINC · Day 04 — VNet Peering &amp; Hub-and-Spoke</title>
+<meta name="description" content="Day 04 concept notes: why separate Azure VNets cannot talk, non-overlapping address spaces, VNet peering and its settings, status and effective routes, regional/global/cross-tenant peering, cost, three-tier applications, NSGs on peered networks, non-transitive peering and hub-and-spoke.">
+<script>document.documentElement.classList.add('js');</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#fbf9f3;
+  --paper-2:#f3efe3;
+  --grid:rgba(29,78,216,.065);
+  --ink:#1c1f26;
+  --ink-soft:#585e6b;
+  --blue:#1d4ed8;
+  --blue-soft:#e1e9ff;
+  --red:#d62828;
+  --red-soft:#fde4e1;
+  --yellow:#ffd84d;
+  --yellow-soft:#fff4bf;
+  --green:#22844d;
+  --white:#fffefb;
+  --hand:'Caveat','Segoe Print','Bradley Hand','Chalkboard SE',cursive;
+  --body:'Patrick Hand','Segoe Print','Chalkboard SE',system-ui,sans-serif;
+  --r1:255px 15px 225px 15px / 15px 225px 15px 255px;
+  --r2:15px 255px 15px 225px / 225px 15px 255px 15px;
+  --r3:28px 190px 22px 210px / 210px 22px 190px 28px;
+  --shadow:3px 4px 0 rgba(28,31,38,.13);
+  --shadow-lg:6px 7px 0 rgba(28,31,38,.13);
+  --maxw:1060px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;font-size:18px;-webkit-text-size-adjust:100%}
+html.present-root{font-size:20px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{
+  margin:0;color:var(--ink);font-family:var(--body);line-height:1.45;
+  background-color:var(--paper);
+  background-image:
+    linear-gradient(var(--grid) 1px,transparent 1px),
+    linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:28px 28px;
+  overflow-x:hidden;
+}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+use{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.rough{filter:url(#rough)}
+h1,h2,h3,h4{font-weight:700}
+a{color:var(--blue)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px dashed var(--blue);outline-offset:4px}
+[data-slide],[data-nav]{scroll-margin-top:96px}
+.visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- top bar ---------- */
+.topbar{position:sticky;top:0;z-index:60;background:rgba(251,249,243,.93);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-bottom:2px solid var(--ink)}
+.topbar-inner{display:flex;align-items:center;gap:.8rem 1.2rem;padding:.45rem 1rem;max-width:1500px;margin:0 auto;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:.7rem;min-width:0}
+.brand-mark{font-family:var(--hand);font-weight:700;font-size:1.55rem;letter-spacing:.14em;line-height:1.1;border:2.5px solid var(--red);color:var(--red);padding:0 .45rem 0 .6rem;border-radius:var(--r1);transform:rotate(-3deg)}
+.brand-tag{font-size:.86rem;color:var(--ink-soft);line-height:1.15}
+.phases{display:flex;align-items:center;gap:.15rem;margin:0 auto;list-style:none;padding:0}
+.phase{font-family:var(--hand);font-size:1.2rem;font-weight:700;background:none;border:2px solid transparent;padding:0 .5rem;border-radius:var(--r2);cursor:pointer;color:var(--ink-soft);transition:background .3s,color .3s}
+.phase:hover{color:var(--ink)}
+.phase.done{color:var(--blue)}
+.phase.active{background:var(--yellow);color:var(--ink);border-color:var(--ink);transform:rotate(-2deg)}
+.phase-arrow{color:var(--ink-soft);font-size:.9rem}
+.actions{display:flex;gap:.5rem;flex-wrap:wrap}
+.btn{font-family:var(--hand);font-size:1.22rem;font-weight:700;line-height:1.2;padding:.18rem .85rem;border:2.4px solid var(--ink);border-radius:var(--r1);background:var(--white);box-shadow:var(--shadow);cursor:pointer;color:var(--ink);transition:transform .15s ease,box-shadow .15s ease;white-space:nowrap}
+.btn:hover{transform:translate(-1px,-2px) rotate(-1deg);box-shadow:5px 6px 0 rgba(28,31,38,.15)}
+.btn:active{transform:translate(1px,1px)}
+.btn.primary{background:var(--blue);color:#fff;border-color:var(--ink)}
+.btn.warn{background:var(--yellow)}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--yellow)}
+.scrollbar{height:3px;background:var(--red);transform-origin:left;transform:scaleX(0)}
+@media (max-width:820px){
+  .topbar-inner{padding:.4rem .75rem}
+  .phases{order:3;width:100%;overflow-x:auto;justify-content:flex-start;scrollbar-width:none;margin:0}
+  .phases::-webkit-scrollbar{display:none}
+  .phase{font-size:1.05rem;white-space:nowrap}
+  .actions{margin-left:auto}
+  .btn{font-size:1.05rem;padding:.12rem .6rem}
+  .brand-tag{display:none}
+}
+
+/* ---------- side nav ---------- */
+.sidenav{position:fixed;left:12px;top:50%;transform:translateY(-44%);z-index:40;display:none}
+@media (min-width:1340px){.sidenav{display:block}}
+.sidenav ol{list-style:none;margin:0;padding:.55rem .45rem;border:2px solid var(--ink);border-radius:var(--r3);background:rgba(255,254,251,.9);box-shadow:var(--shadow);max-height:74vh;overflow:auto;scrollbar-width:thin}
+.sidenav a{display:flex;gap:.4rem;align-items:center;font-size:.8rem;line-height:1.25;color:var(--ink-soft);text-decoration:none;padding:.1rem .35rem;border-radius:6px;white-space:nowrap}
+.sidenav a:hover{color:var(--ink);background:var(--paper-2)}
+.sidenav .dot{width:9px;height:9px;flex:none;border:2px solid currentColor;border-radius:50% 40% 55% 45%}
+.sidenav a.active{color:var(--blue)}
+.sidenav a.active .dot{background:var(--yellow);border-color:var(--ink)}
+
+/* ---------- layout ---------- */
+main{max-width:var(--maxw);margin:0 auto;padding:0 1.2rem 3rem}
+section{position:relative;padding:3.5rem 0 1rem}
+.sec-title{font-family:var(--hand);font-size:clamp(2.3rem,5.4vw,3.7rem);line-height:1;margin:0 0 .4rem}
+.sec-kicker{font-family:var(--hand);font-size:1.35rem;color:var(--red);margin:0;transform:rotate(-1.5deg);display:inline-block}
+.scribble{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M2 8 C 30 2, 60 11, 95 6 S 160 2, 198 7' fill='none' stroke='%231d4ed8' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:100% .32em;background-position:0 100%;padding-bottom:.12em}
+.scribble.red{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M2 8 C 30 2, 60 11, 95 6 S 160 2, 198 7' fill='none' stroke='%23d62828' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E")}
+.hl{background:linear-gradient(100deg,transparent .5%,rgba(255,216,77,.85) 2%,rgba(255,216,77,.7) 96%,transparent 98%);padding:0 .25em;border-radius:.2em .5em .3em .6em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.hand{font-family:var(--hand);font-weight:700}
+.blue{color:var(--blue)} .red{color:var(--red)} .green{color:var(--green)}
+.center{text-align:center}
+
+.board{position:relative;background:var(--white);border:3px solid var(--ink);border-radius:var(--r3);box-shadow:var(--shadow-lg);padding:clamp(1.1rem,3vw,2.2rem)}
+.tape::before,.tape::after{content:"";position:absolute;width:110px;height:26px;background:rgba(255,216,77,.55);border:1px solid rgba(28,31,38,.07);top:-13px}
+.tape::before{left:12%;transform:rotate(-4deg)}
+.tape::after{right:12%;transform:rotate(3deg)}
+.sticky{position:relative;display:inline-block;background:var(--yellow-soft);padding:.8rem 1.2rem .9rem;box-shadow:3px 6px 14px rgba(28,31,38,.14);transform:rotate(-2.2deg);font-family:var(--hand);font-weight:700;font-size:1.65rem;line-height:1.15;border-bottom-right-radius:28px 6px}
+.stamp{display:inline-block;font-family:var(--hand);font-weight:700;color:var(--red);border:3px solid var(--red);padding:0 .7rem;transform:rotate(-6deg);border-radius:10px 6px 12px 8px;letter-spacing:.06em;line-height:1.3;background:rgba(253,228,225,.6)}
+
+/* ---------- reveal ---------- */
+html.js .reveal{opacity:0;transform:translateY(26px)}
+html.js .reveal.in{opacity:1;transform:none;transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1)}
+
+/* ---------- strike ---------- */
+.strike{position:relative;display:inline-block}
+.strike::after{content:"";position:absolute;left:-3%;top:50%;height:4px;width:106%;background:var(--red);border-radius:4px;transform:rotate(-3deg);transform-origin:left;transition:transform .7s .35s cubic-bezier(.6,.1,.2,1)}
+html.js .strike::after{transform:rotate(-3deg) scaleX(0)}
+html.js .in .strike::after,html.js .strike.in::after{transform:rotate(-3deg) scaleX(1)}
+
+/* ---------- flows ---------- */
+.flow{display:flex;flex-direction:column;align-items:center;margin:1rem auto;padding:0;list-style:none}
+.flow--h{flex-direction:row;flex-wrap:wrap;justify-content:center;row-gap:.7rem}
+.flow-node{position:relative;display:inline-flex;align-items:center;gap:.45rem;font-family:var(--hand);font-weight:700;font-size:1.4rem;line-height:1.1;padding:.28rem .85rem;background:var(--white);border:2.3px solid var(--ink);border-radius:var(--r1);box-shadow:var(--shadow);text-align:center}
+.flow-node:nth-child(4n+3){border-radius:var(--r2)}
+.flow-node .ic{width:1.55em;height:1.55em;flex:none;color:var(--blue)}
+.flow-node.hl{background:var(--yellow-soft)}
+.flow-node.red{border-color:var(--red);color:var(--red);background:var(--red-soft)}
+.flow-node.red .ic{color:var(--red)}
+.flow-node.blue{border-color:var(--blue);color:var(--blue);background:var(--blue-soft)}
+.flow-node.x{text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:3px;opacity:.75}
+.flow-arrow{display:block;width:30px;height:38px;color:var(--ink-soft);flex:none}
+.flow--h .flow-arrow{width:42px;height:30px;align-self:center}
+.flow-arrow svg{display:block;width:100%;height:100%;overflow:visible}
+.flow-arrow path{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:80;stroke-dashoffset:0}
+html.js .flow .flow-node{opacity:0;transform:scale(.86) rotate(-2deg)}
+html.js .flow .flow-arrow path{stroke-dashoffset:80}
+html.js .flow.in .flow-node{opacity:1;transform:none;transition:opacity .4s calc(var(--i)*70ms),transform .45s cubic-bezier(.3,1.6,.5,1) calc(var(--i)*70ms)}
+html.js .flow.in .flow-arrow path{stroke-dashoffset:0;transition:stroke-dashoffset .5s calc(var(--i)*70ms)}
+.flow--sm .flow-node{font-size:1.2rem;padding:.2rem .7rem}
+.flow--hero .flow-node{font-size:1.5rem;padding:.4rem 1rem}
+@media (max-width:600px){
+  .flow-node{font-size:1.2rem}
+  .flow--hero .flow-node{font-size:1.25rem;padding:.3rem .7rem}
+  .flow--h .flow-arrow{width:30px}
+}
+
+/* ---------- chips & WHY ---------- */
+.chips{list-style:none;display:flex;flex-wrap:wrap;gap:.45rem .5rem;padding:0;margin:.9rem 0}
+.chips li{display:inline-flex;align-items:center;gap:.35rem;padding:.12rem .65rem;border:1.8px solid var(--ink);border-radius:var(--r2);background:var(--white);font-size:1.02rem;line-height:1.3}
+.chips li:nth-child(3n){border-radius:var(--r1)}
+.chips li:nth-child(5n+2){background:var(--paper)}
+.why-btn{font-family:var(--hand);font-weight:700;font-size:.92rem;line-height:1;padding:.12rem .38rem .08rem;border:1.7px solid var(--red);color:var(--red);background:var(--red-soft);border-radius:999px 700px 900px 600px;cursor:pointer;transition:transform .15s,background .2s,color .2s;flex:none}
+.why-btn:hover{transform:rotate(-6deg) scale(1.08)}
+.why-btn[aria-expanded="true"]{background:var(--red);color:#fff}
+.why-pop{position:absolute;z-index:80;width:min(320px,calc(100vw - 24px));background:var(--yellow-soft);border:2.4px solid var(--ink);border-radius:var(--r3);padding:.75rem 2.2rem .85rem 1rem;box-shadow:5px 7px 0 rgba(28,31,38,.16);transform:rotate(-.8deg);animation:popin .25s ease}
+.why-pop h4{margin:0 0 .15rem;font-family:var(--hand);font-size:1.5rem;line-height:1.05;color:var(--red)}
+.why-pop .why-short{margin:0 0 .35rem;font-family:var(--hand);font-weight:700;font-size:1.3rem;color:var(--blue);line-height:1.15}
+.why-pop p{margin:0;font-size:1rem}
+.why-close{position:absolute;top:.35rem;right:.45rem;width:1.7rem;height:1.7rem;border:2px solid var(--ink);border-radius:50%;background:var(--white);cursor:pointer;line-height:1;font-size:1.1rem}
+@keyframes popin{from{opacity:0;transform:translateY(6px) rotate(-.8deg) scale(.96)}to{opacity:1}}
+
+/* ---------- collapse ---------- */
+.collapse{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .45s ease,opacity .3s ease,visibility 0s .45s}
+.collapse>div{overflow:hidden;min-height:0}
+.open>.collapse{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows .45s ease,opacity .35s ease .05s,visibility 0s}
+
+/* ---------- hero ---------- */
+.hero{padding-top:2.6rem;text-align:center}
+.hero h1{font-family:var(--hand);font-size:clamp(2.9rem,8vw,6rem);line-height:.95;margin:.4rem auto .6rem;max-width:15ch}
+.hero .sub{font-family:var(--hand);font-weight:700;font-size:clamp(1.6rem,3.6vw,2.4rem);margin:0;color:var(--blue);letter-spacing:.02em}
+.hero .sub span{display:inline-block}
+.hero .sub span:nth-child(odd){transform:rotate(-2deg)}
+.hero .sub span:nth-child(even){transform:rotate(1.5deg);color:var(--red)}
+.big-message{max-width:880px;margin:1.8rem auto 0;text-align:left;display:grid;gap:.7rem}
+.big-message p{margin:0;font-size:clamp(1.1rem,2vw,1.3rem)}
+.big-message .not{font-family:var(--hand);font-weight:700;font-size:clamp(1.6rem,3.4vw,2.2rem);color:var(--red);line-height:1.1}
+.big-message .path{font-family:var(--hand);font-weight:700;font-size:clamp(1.4rem,2.8vw,1.9rem);line-height:1.25}
+.big-message .path b{color:var(--blue)}
+.hero-pipe{margin-top:2.2rem;position:relative}
+.hero-pipe .board{padding-top:2.2rem}
+.pipe-label{position:absolute;top:-1rem;left:50%;transform:translateX(-50%) rotate(-1.5deg);background:var(--ink);color:var(--yellow);font-family:var(--hand);font-weight:700;font-size:1.3rem;padding:0 .9rem;border-radius:var(--r1);white-space:nowrap}
+@media (max-width:600px){.pipe-label{white-space:normal;width:86%;text-align:center;font-size:1.15rem;line-height:1.15;padding:.1rem .6rem}.hero-pipe .board{padding-top:3rem}}
+.hero-note{margin-top:1.6rem}
+.doodle{position:absolute;color:var(--blue);opacity:.55;pointer-events:none;animation:bob 7s ease-in-out infinite}
+.doodle.r{color:var(--red)}
+.doodle.k{color:var(--ink)}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(var(--rot,0deg))}50%{transform:translateY(-10px) rotate(calc(var(--rot,0deg) + 4deg))}}
+@media (max-width:900px){.doodle.hide-sm{display:none}}
+
+/* ---------- big idea ---------- */
+.idea-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;align-items:start;margin-top:1.2rem}
+@media (max-width:820px){.idea-grid{grid-template-columns:1fr}}
+.idea-col h3{font-family:var(--hand);font-size:2rem;margin:0 0 .4rem;line-height:1}
+.old-way{position:relative;padding:1rem;border:2.4px dashed var(--ink-soft);border-radius:var(--r2);background:var(--paper)}
+.old-way .flow{opacity:.72}
+.big-x{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.big-x path{fill:none;stroke:var(--red);stroke-width:6;stroke-linecap:round;stroke-dasharray:500;stroke-dashoffset:0}
+html.js .big-x path{stroke-dashoffset:500}
+html.js .in .big-x path{stroke-dashoffset:0;transition:stroke-dashoffset .6s ease .5s}
+html.js .in .big-x path+path{transition-delay:.9s}
+.old-caption{font-family:var(--hand);font-size:1.45rem;color:var(--red);margin:.8rem 0 0;font-weight:700}
+.idea-banner{margin:2rem auto 0;text-align:center;font-family:var(--hand);font-weight:700;font-size:clamp(1.8rem,4.2vw,2.8rem);line-height:1.1}
+
+/* ---------- roadmap ---------- */
+.roadmap-head{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.roadmap{display:flex;flex-direction:column;align-items:stretch;margin-top:1.4rem}
+.connector{height:78px;width:100%;color:var(--ink)}
+.connector svg{display:block;overflow:visible}
+.connector .c-line,.connector .c-head{fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.connector .c-line{stroke-dasharray:100;stroke-dashoffset:0}
+html.js .connector .c-line{stroke-dashoffset:100}
+html.js .connector.in .c-line{stroke-dashoffset:0;transition:stroke-dashoffset .8s ease}
+html.js .connector .c-head{opacity:0}
+html.js .connector.in .c-head{opacity:1;transition:opacity .2s .7s}
+
+.stage{position:relative;background:var(--white);border:2.6px solid var(--ink);border-radius:var(--r1);box-shadow:var(--shadow-lg);padding:1.3rem 1.4rem 1.1rem;width:100%}
+.stage:nth-of-type(3n+2){border-radius:var(--r2)}
+@media (min-width:900px){
+  .stage.side-l,.stage.side-r{width:88%}
+  .stage.side-l{align-self:flex-start}
+  .stage.side-r{align-self:flex-end}
+}
+.stage-tag{position:absolute;top:-.95rem;right:1.2rem;font-family:var(--hand);font-weight:700;font-size:1.1rem;background:var(--yellow);border:2px solid var(--ink);padding:0 .6rem;transform:rotate(2.5deg);border-radius:4px 7px 5px 8px;letter-spacing:.05em}
+.stage-title{margin:0}
+.stage-head{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:.7rem;width:100%;cursor:pointer;font-family:var(--hand);font-size:clamp(1.75rem,3.6vw,2.5rem);font-weight:700;line-height:1.02}
+.stage-head:focus-visible{outline:3px dashed var(--blue);outline-offset:6px;border-radius:10px}
+.stage-num{display:grid;place-items:center;flex:none;width:2.6rem;height:2.6rem;border:2.6px solid var(--red);color:var(--red);border-radius:50% 44% 56% 47%;font-size:1.6rem;transform:rotate(-6deg)}
+.stage-ic{width:2.8rem;height:2.8rem;flex:none;color:var(--blue)}
+.stage-name{flex:1;min-width:0}
+.stage-plus{flex:none;font-family:var(--body);font-size:.82rem;font-weight:400;border:2px dashed var(--ink-soft);color:var(--ink-soft);padding:.15rem .55rem;border-radius:var(--r2);white-space:nowrap;transition:background .2s,color .2s}
+.stage-head:hover .stage-plus{background:var(--yellow-soft);color:var(--ink)}
+.stage.open .stage-plus{background:var(--ink);color:var(--yellow);border-style:solid;border-color:var(--ink)}
+.stage-plus .chev{display:inline-block;transition:transform .3s}
+.stage.open .stage-plus .chev{transform:rotate(180deg)}
+@media (max-width:600px){.stage-plus .t{display:none}.stage-ic{display:none}}
+.note{font-family:var(--hand);font-weight:700;font-size:1.5rem;line-height:1.15;color:var(--blue);margin:.7rem 0 .2rem}
+.note.red{color:var(--red)}
+.note::before{content:"✎ ";color:var(--ink-soft);font-weight:500}
+.diagram-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:center}
+@media (max-width:760px){.diagram-row{grid-template-columns:1fr}}
+.sub-h{font-family:var(--hand);font-weight:700;font-size:1.45rem;margin:1rem 0 0;color:var(--ink-soft)}
+.more-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem;padding-top:1rem}
+@media (max-width:760px){.more-grid{grid-template-columns:1fr}}
+.more{border:2px dashed var(--ink-soft);border-radius:var(--r3);padding:.6rem .85rem .7rem;background:var(--paper)}
+.more h4{margin:0 0 .2rem;font-family:var(--hand);font-size:1.45rem;line-height:1.05}
+.more p{margin:0;font-size:1rem}
+.more.why h4{color:var(--red)} .more.what h4{color:var(--blue)} .more.proj h4{color:var(--green)}
+
+/* prominent / special stages */
+.stage--twist{border-width:3.4px;border-color:var(--blue);background:
+  radial-gradient(circle at 92% 12%,rgba(255,216,77,.28),transparent 32%),var(--white)}
+.twist-stamp{position:absolute;top:-1.2rem;left:1.2rem;font-size:1.25rem;background:var(--white)}
+.stage--alert{border:3.4px solid var(--red);background:
+  repeating-linear-gradient(-45deg,rgba(214,40,40,.035) 0 14px,transparent 14px 28px),var(--white)}
+.stage--alert .stage-num{background:var(--red);color:#fff}
+.siren{display:inline-flex;align-items:center;gap:.5rem;background:var(--red);color:#fff;font-family:var(--hand);font-weight:700;font-size:1.3rem;padding:.05rem .8rem;border-radius:var(--r2);margin-top:.6rem;transform:rotate(-1.5deg)}
+.siren .dot{width:12px;height:12px;border-radius:50%;background:var(--yellow);animation:blink 1s steps(2,start) infinite}
+@keyframes blink{to{visibility:hidden}}
+.wide{width:100%}
+
+.stage--project{border:3.4px solid var(--ink);background:var(--yellow-soft);padding-top:1.9rem}
+.proj-stamp{position:absolute;top:-1.25rem;left:1.2rem;font-size:1.4rem;background:var(--white)}
+.stage--project .flow-node{background:var(--white)}
+.stage--project .flow-node.hl{background:var(--yellow)}
+.stage-divider{display:flex;align-items:baseline;flex-wrap:wrap;gap:.2rem 1rem;margin:1.2rem 0 1.4rem;padding:.4rem 0 .5rem;border-bottom:3px solid var(--ink)}
+.sd-num{font-family:var(--hand);font-weight:700;font-size:1.3rem;color:#fff;background:var(--red);padding:0 .7rem;border-radius:var(--r2);transform:rotate(-3deg)}
+.sd-name{font-family:var(--hand);font-weight:700;font-size:clamp(2rem,4.6vw,3rem);line-height:1}
+.sd-sec{margin-left:auto;color:var(--ink-soft);font-size:.95rem}
+.proj-list{list-style:none;padding:0;margin:.8rem 0 .4rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:.6rem}
+.proj-list li{display:flex;gap:.6rem;align-items:center;background:var(--white);border:2px solid var(--ink);border-radius:var(--r1);padding:.4rem .7rem;font-size:1.05rem;line-height:1.25;box-shadow:var(--shadow)}
+.proj-list li:nth-child(even){border-radius:var(--r2)}
+.proj-list .pn{display:grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:50% 45% 55% 48%;background:var(--blue);color:#fff;font-family:var(--hand);font-weight:700;font-size:1.3rem}
+.proj-list small{color:var(--ink-soft);white-space:nowrap}
+.gitops-zoom{margin-top:1rem;border:2.4px dashed var(--blue);border-radius:var(--r3);padding:.8rem 1rem;background:var(--blue-soft)}
+.gitops-zoom h4{font-size:clamp(1.6rem,3.2vw,2.1rem);margin:0;line-height:1.05}
+.sec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:.9rem;margin-top:1.2rem}
+.sec-box{position:relative;border:2.3px solid var(--ink);border-radius:var(--r2);padding:.7rem .9rem .8rem 3.6rem;background:var(--paper);min-height:88px}
+.sec-box:nth-child(odd){border-radius:var(--r1)}
+.sec-box svg{position:absolute;left:.7rem;top:.8rem;width:2.4rem;height:2.4rem;color:var(--red)}
+.sec-box h4{margin:0;font-family:var(--hand);font-size:1.5rem;line-height:1.05}
+.sec-box p{margin:.15rem 0 0;font-size:.98rem}
+.stats{display:flex;justify-content:center;flex-wrap:wrap;gap:.6rem 1rem;margin:1.2rem 0 0;padding:0;list-style:none}
+.stats li{font-family:var(--hand);font-weight:700;font-size:1.35rem;border:2px dashed var(--ink-soft);border-radius:var(--r2);padding:0 .7rem}
+.stats b{color:var(--red);font-size:1.6rem}
+.project-grid{margin-top:.6rem;display:grid;grid-template-columns:1fr 1fr;gap:1.4rem;align-items:center}
+@media (max-width:760px){.project-grid{grid-template-columns:1fr}}
+.project-msg{font-family:var(--hand);font-weight:700;font-size:clamp(1.8rem,3.6vw,2.4rem);line-height:1.1;margin:0 0 .6rem}
+
+.integration{text-align:center}
+.integration h3{font-family:var(--hand);font-size:clamp(2.1rem,5vw,3.2rem);margin:.2rem 0 .4rem;line-height:1}
+
+/* terms */
+.terms-board{border-style:dashed;border-color:var(--blue)}
+.terms-board h3{font-family:var(--hand);font-size:clamp(2.1rem,5vw,3.2rem);margin:0;line-height:1}
+.terms-tools{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+.terms{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1rem;align-items:start;margin-top:1.2rem}
+.term{background:var(--white);border:2.3px solid var(--ink);border-radius:var(--r2);box-shadow:var(--shadow);transition:transform .2s,box-shadow .2s,background .2s}
+.term:nth-child(odd){border-radius:var(--r1)}
+.term:hover{transform:translateY(-2px) rotate(-.4deg)}
+.term.open{background:var(--yellow-soft);box-shadow:var(--shadow-lg)}
+.term h4{margin:0}
+.term-head{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:.6rem;width:100%;padding:.7rem .9rem;cursor:pointer;font-family:var(--hand);font-weight:700;font-size:1.65rem;line-height:1.05}
+.term-head:focus-visible{outline:3px dashed var(--blue);outline-offset:3px;border-radius:12px}
+.term-ic{width:2.2rem;height:2.2rem;flex:none;color:var(--blue)}
+.term-name{flex:1}
+.term-hint{font-family:var(--body);font-size:.8rem;font-weight:400;color:var(--ink-soft);border:1.6px dashed var(--ink-soft);border-radius:999px;padding:0 .45rem}
+.term.open .term-hint{border-style:solid;background:var(--ink);color:var(--yellow)}
+.term-body{padding:0 .95rem .9rem}
+.term-body .def{margin:0 0 .5rem;font-size:1.04rem}
+.term-body .def b{color:var(--blue)}
+.term-body .ex{margin:0;font-size:.98rem;border-left:3px solid var(--red);padding-left:.6rem}
+.term-body .ex b{color:var(--red);font-family:var(--hand);font-size:1.2rem}
+
+/* k8s & converge drawings */
+.drawing{width:100%;height:auto;display:block}
+.drawing .sk{fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.drawing .sk .dash{stroke-dasharray:10 7;stroke:var(--blue)}
+.drawing .sk .fy{fill:var(--yellow-soft)}
+.drawing .sk .fb{fill:var(--blue-soft);stroke:var(--blue)}
+.drawing .sk .fw{fill:var(--white)}
+.drawing .sk .fr{fill:var(--red-soft);stroke:var(--red)}
+.drawing text{font-family:var(--hand);font-weight:700;fill:var(--ink);font-size:20px;text-anchor:middle}
+.drawing text.s{font-size:16px;font-weight:500;fill:var(--ink-soft)}
+.drawing text.b{fill:var(--blue)}
+.drawing text.r{fill:var(--red)}
+.drawing text.l{text-anchor:start}
+.drawing use{color:var(--ink)}
+.pod{animation:podpulse 3.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.pod:nth-of-type(2n){animation-delay:.8s}
+.pod:nth-of-type(3n){animation-delay:1.6s}
+@keyframes podpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+
+/* dashboard */
+.dash{background:var(--white);border:2.6px solid var(--ink);border-radius:var(--r2);padding:1rem 1.1rem;box-shadow:var(--shadow);font-family:var(--hand)}
+.dash-top{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:1.35rem;border-bottom:2px dashed var(--ink-soft);padding-bottom:.3rem;margin-bottom:.6rem}
+.live{display:inline-flex;align-items:center;gap:.35rem;color:var(--red);font-size:1.1rem}
+.live i{width:10px;height:10px;border-radius:50%;background:var(--red);animation:blink 1.2s steps(2,start) infinite}
+.bar-row{display:grid;grid-template-columns:6.4rem 1fr 3.2rem;align-items:center;gap:.6rem;font-size:1.35rem;font-weight:700;margin:.25rem 0}
+.bar-row .v{text-align:right;font-family:var(--body);font-weight:400;font-size:.95rem;color:var(--ink-soft)}
+.bar{height:20px;border:2px solid var(--ink);border-radius:var(--r2);overflow:hidden;background:var(--paper)}
+.bar i{display:block;height:100%;width:var(--w);background:repeating-linear-gradient(-45deg,var(--blue) 0 6px,#5b85f2 6px 12px)}
+html.js .bar i{width:0;transition:width 1.4s cubic-bezier(.2,.7,.2,1)}
+html.js .dash.in .bar i{width:var(--w)}
+.bar.err i{background:repeating-linear-gradient(-45deg,var(--red) 0 6px,#ea6a6a 6px 12px)}
+.bar.tok i{background:repeating-linear-gradient(-45deg,#e8b800 0 6px,var(--yellow) 6px 12px)}
+.spark{width:100%;height:60px;margin-top:.4rem}
+.spark path{fill:none;stroke:var(--blue);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.spark .alert-line{stroke:var(--red);stroke-dasharray:6 6;stroke-width:2}
+
+/* multi-stack */
+.stack-row{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem}
+@media (max-width:600px){.stack-row{grid-template-columns:repeat(2,1fr)}}
+
+/* journey */
+.journey{text-align:center}
+.journey .sec-title{font-size:clamp(3rem,9vw,6rem)}
+.journey-board{padding:clamp(1rem,2.4vw,2rem)}
+.journey-map{width:100%;margin-top:.6rem}
+.journey-map svg{display:block;overflow:visible;margin:0 auto}
+.j-track{fill:none;stroke:var(--ink-soft);stroke-width:3;stroke-dasharray:2 11;stroke-linecap:round}
+.j-prog{fill:none;stroke:var(--blue);stroke-width:5.5;stroke-linecap:round;stroke-linejoin:round}
+.j-box{fill:var(--white);stroke:var(--ink);stroke-width:2.6;transition:fill .4s}
+.j-ic{color:var(--blue)}
+.j-node text{font-family:var(--hand);font-weight:700;fill:var(--ink);text-anchor:middle}
+.j-num circle{fill:var(--red);stroke:var(--ink);stroke-width:2}
+.j-num text{fill:#fff;font-family:var(--body);font-weight:400;font-size:13px}
+.j-inner{transform-box:fill-box;transform-origin:center}
+.j-node.lit .j-box{fill:var(--yellow-soft)}
+.j-node.lit .j-ic{color:var(--red)}
+.j-node.lit .j-inner{animation:jpop .55s cubic-bezier(.3,1.7,.5,1)}
+.j-node.final.lit .j-box{fill:var(--yellow)}
+@keyframes jpop{0%{transform:scale(1)}40%{transform:scale(1.1) rotate(-2deg)}100%{transform:scale(1)}}
+.j-packet{fill:var(--yellow);stroke:var(--ink);stroke-width:2.6}
+.journey-controls{display:flex;justify-content:center;gap:.6rem;flex-wrap:wrap;margin-top:.4rem}
+.journey-caption{min-height:2.2em;font-family:var(--hand);font-weight:700;font-size:clamp(1.35rem,2.6vw,1.8rem);margin:1rem 0 .2rem;color:var(--blue)}
+.journey-caption .step{color:var(--red)}
+.under{display:flex;justify-content:center;gap:1rem 2.4rem;flex-wrap:wrap;margin-top:1.4rem}
+.under .sticky{font-size:clamp(1.6rem,3.4vw,2.3rem)}
+.under .sticky:nth-child(2){transform:rotate(1.8deg);background:var(--blue-soft)}
+
+/* interview */
+.say-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:1.5rem;align-items:start}
+@media (max-width:820px){.say-grid{grid-template-columns:1fr}}
+.say h3{font-family:var(--hand);font-size:clamp(2.2rem,5vw,3.2rem);margin:0 0 .5rem;line-height:1}
+.say blockquote{margin:0;font-family:var(--hand);font-weight:700;font-size:clamp(1.45rem,2.7vw,1.9rem);line-height:1.3}
+.say.bad .board{background:var(--paper);border-style:dashed;border-color:var(--red)}
+.say.bad blockquote{color:var(--ink-soft)}
+.say.good .board{border-color:var(--blue)}
+.say mark{background:linear-gradient(100deg,transparent 1%,rgba(255,216,77,.8) 3%,rgba(255,216,77,.65) 95%,transparent 98%);color:inherit;padding:0 .12em;border-radius:.2em}
+.keyline{text-align:center;margin-top:2rem}
+
+/* goal */
+.goal-grid{display:grid;grid-template-columns:1fr 1.3fr;gap:1.6rem;align-items:center}
+@media (max-width:820px){.goal-grid{grid-template-columns:1fr}}
+.not-list{list-style:none;padding:0;margin:0;display:grid;gap:.55rem}
+.not-list li{font-family:var(--hand);font-weight:700;font-size:1.65rem;color:var(--ink-soft)}
+.not-list li .x{color:var(--red);margin-right:.35rem}
+.prod-eng{font-family:var(--hand);font-size:clamp(2.6rem,6vw,4rem);line-height:1;margin:.1rem 0 .4rem}
+.prod-eng .tick{color:var(--green)}
+.verbs{display:flex;flex-wrap:wrap;gap:.6rem;margin:.6rem 0 1rem}
+.verb{font-family:var(--hand);font-weight:700;font-size:clamp(1.5rem,3vw,2rem);letter-spacing:.06em;border:2.6px solid var(--ink);padding:0 .8rem;border-radius:var(--r1);background:var(--white);box-shadow:var(--shadow)}
+.verb:nth-child(odd){transform:rotate(-2deg);border-radius:var(--r2)}
+.verb:nth-child(3n){background:var(--yellow-soft)}
+html.js .goal .verb{opacity:0;transform:translateY(10px) scale(.9)}
+html.js .goal.in .verb{opacity:1;transform:rotate(var(--rot,0deg));transition:opacity .4s calc(var(--i)*120ms + .3s),transform .45s cubic-bezier(.3,1.6,.5,1) calc(var(--i)*120ms + .3s)}
+.combo{font-family:var(--hand);font-weight:700;font-size:clamp(1.6rem,3.6vw,2.4rem);color:var(--blue);margin:0}
+
+/* cta */
+.cta{text-align:center;padding-bottom:2rem}
+.cta blockquote{max-width:900px;margin:1.2rem auto 0;font-size:clamp(1.15rem,2.2vw,1.45rem);line-height:1.55;text-align:left}
+.cta blockquote strong{font-weight:400}
+.final-lines{margin:2.4rem 0 1rem;display:grid;gap:.2rem;justify-items:center}
+.final-lines h2{font-family:var(--hand);font-size:clamp(3rem,10vw,6.4rem);line-height:.95;margin:0;letter-spacing:.02em}
+.final-lines h2:nth-child(1){color:var(--ink);transform:rotate(-2deg)}
+.final-lines h2:nth-child(2){color:var(--red);transform:rotate(1deg)}
+.final-lines h2:nth-child(3){color:var(--blue);transform:rotate(-1deg)}
+.final-lines h2:nth-child(4){color:var(--ink);transform:rotate(1.6deg)}
+.final-lines h2:nth-child(4) span{background:linear-gradient(100deg,transparent 1%,rgba(255,216,77,.9) 3%,rgba(255,216,77,.75) 95%,transparent 98%);padding:0 .15em}
+html.js .final-lines h2{opacity:0;translate:0 18px}
+html.js .final-lines.in h2{opacity:1;translate:0 0;transition:opacity .5s,translate .5s}
+html.js .final-lines.in h2:nth-child(2){transition-delay:.25s}
+html.js .final-lines.in h2:nth-child(3){transition-delay:.5s}
+html.js .final-lines.in h2:nth-child(4){transition-delay:.75s}
+
+footer{border-top:2px solid var(--ink);padding:1.2rem 1rem 1.6rem;text-align:center;background:rgba(255,254,251,.7)}
+footer .foot-main{font-family:var(--hand);font-weight:700;font-size:1.5rem;margin:0}
+footer .keys{font-size:.88rem;color:var(--ink-soft);margin:.4rem 0 0}
+kbd{font-family:var(--body);border:1.6px solid var(--ink-soft);border-bottom-width:3px;border-radius:5px;padding:0 .35rem;background:var(--white);font-size:.85rem}
+
+/* ---------- presentation mode ---------- */
+.present-bar{position:fixed;right:14px;bottom:14px;z-index:90;display:none;gap:.4rem;flex-wrap:wrap;justify-content:flex-end}
+body.present .present-bar{display:flex}
+body.present .sidenav{display:none}
+body.present .topbar{background:rgba(251,249,243,.82)}
+body.present .topbar .brand,body.present .topbar .actions{display:none}
+body.present main{max-width:1320px}
+body.present .stage.side-l,body.present .stage.side-r{width:100%}
+body.present .connector{height:60px}
+.present-bar .btn{font-size:1.1rem;padding:.1rem .7rem}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  html.js .reveal,html.js .flow .flow-node,html.js .goal .verb,html.js .final-lines h2{opacity:1;transform:none;translate:none}
+  html.js .flow .flow-arrow path,html.js .connector .c-line,html.js .big-x path{stroke-dashoffset:0}
+  html.js .connector .c-head{opacity:1}
+  html.js .strike::after{transform:rotate(-3deg) scaleX(1)}
+  html.js .bar i{width:var(--w)}
+}
+@media print{.topbar,.sidenav,.present-bar,.journey-controls{display:none}html.js .reveal{opacity:1;transform:none}}
+
+/* ================= DAY 1 additions (same design language as Day 0) ================= */
+.day-badge{display:inline-block;font-family:var(--hand);font-weight:700;font-size:1.5rem;color:#fff;background:var(--red);padding:0 .9rem;border-radius:var(--r2);transform:rotate(-3deg);box-shadow:var(--shadow)}
+.hero h1.d1{font-size:clamp(2.5rem,6.6vw,5.2rem);max-width:18ch}
+.hero .support{max-width:760px;margin:.8rem auto 0;font-size:clamp(1.05rem,2vw,1.25rem);color:var(--ink-soft)}
+.back-link{font-family:var(--hand);font-weight:700;font-size:1.15rem;text-decoration:none;color:var(--ink);border:2px dashed var(--ink-soft);padding:0 .6rem;border-radius:var(--r2);white-space:nowrap}
+.back-link:hover{background:var(--yellow-soft)}
+@media (max-width:1500px){.brand-tag{display:none}}
+.diagram-row>*,.vs-grid>*,.project-grid>*{min-width:0}
+.drawing.fan text{font-size:26px}
+.stack.narrow>li{grid-template-columns:9rem 1fr}
+.more-grid.six{grid-template-columns:repeat(3,1fr)}
+@media (max-width:900px){.more-grid.six{grid-template-columns:1fr 1fr}}
+@media (max-width:600px){.more-grid.six{grid-template-columns:1fr}}
+.more.how h4{color:var(--ink)}
+.more.real h4{color:var(--green)}
+.more.lab{background:var(--yellow-soft)}
+.more.lab h4{color:var(--ink)}
+.more.iv{border-color:var(--red);background:var(--white)}
+.more.iv h4{color:var(--red)}
+.more.iv .q{font-family:var(--hand);font-weight:700;font-size:1.25rem;line-height:1.15;margin-bottom:.3rem}
+.more code,.lede code,.steps code,td code,.info-panel code{font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:.88em;background:var(--paper-2);border:1px solid rgba(28,31,38,.12);border-radius:5px;padding:0 .25em;word-break:break-word}
+.lede{font-size:1.08rem;margin:.6rem 0}
+.lede b{color:var(--blue)}
+.def-big{font-family:var(--hand);font-weight:700;font-size:clamp(1.6rem,3.4vw,2.3rem);line-height:1.15;margin:.7rem 0;padding:.6rem 1rem;border-left:5px solid var(--blue);background:var(--blue-soft);border-radius:0 18px 18px 0}
+.def-big.red{border-color:var(--red);background:var(--red-soft)}
+.sticky.warn{background:var(--red-soft);color:var(--red);transform:rotate(-1.2deg)}
+.sticky.blue{background:var(--blue-soft);color:var(--blue);transform:rotate(1.2deg)}
+.sticky.wide{display:block;max-width:900px;margin:1rem auto;text-align:center}
+.col-title{font-family:var(--hand);font-weight:700;font-size:1.7rem;margin:.6rem 0 .2rem;line-height:1}
+.mini{font-size:.92rem;color:var(--ink-soft);margin:.3rem 0}
+
+/* story dialogue */
+.dialogue{display:grid;gap:.8rem;align-content:start}
+.qb,.ab{position:relative;font-family:var(--hand);font-weight:700;font-size:clamp(1.35rem,2.6vw,1.7rem);line-height:1.15;padding:.6rem 1rem;border:2.4px solid var(--ink);box-shadow:var(--shadow)}
+.qb{background:var(--white);border-radius:var(--r1);margin-right:12%}
+.ab{background:var(--yellow-soft);border-radius:var(--r2);margin-left:12%;color:var(--blue)}
+.ab.red{color:var(--red);background:var(--red-soft);border-color:var(--red)}
+.qb::before{content:"Q";position:absolute;left:-.7rem;top:-.8rem;background:var(--ink);color:var(--yellow);width:1.6rem;height:1.6rem;display:grid;place-items:center;border-radius:50%;font-size:1.1rem}
+.ab::before{content:"A";position:absolute;right:-.7rem;top:-.8rem;background:var(--blue);color:#fff;width:1.6rem;height:1.6rem;display:grid;place-items:center;border-radius:50%;font-size:1.1rem}
+
+/* problem -> technology map */
+.pm{list-style:none;padding:0;margin:1rem 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:.55rem 1.4rem}
+@media (max-width:520px){.pm{grid-template-columns:1fr}}
+.pm li{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:.6rem;border-bottom:2px dashed rgba(28,31,38,.15);padding:.25rem 0}
+.pm .need{font-size:1.05rem}
+.pm .arr{color:var(--red);font-family:var(--hand);font-size:1.5rem;font-weight:700}
+.pm a{font-family:var(--hand);font-weight:700;font-size:1.3rem;text-decoration:none;color:var(--ink);background:var(--yellow-soft);border:2px solid var(--ink);border-radius:var(--r2);padding:0 .6rem;white-space:nowrap;box-shadow:var(--shadow)}
+.pm a:hover{background:var(--yellow)}
+
+/* CPU vs GPU cores */
+.vs-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;align-items:start;margin-top:.8rem}
+@media (max-width:760px){.vs-grid{grid-template-columns:1fr}}
+.vs-col{border:2.3px solid var(--ink);border-radius:var(--r3);padding:.8rem 1rem;background:var(--paper)}
+.vs-col h4{margin:0;font-family:var(--hand);font-size:1.8rem;line-height:1}
+.vs-col ul{margin:.5rem 0 0;padding-left:1.1rem}
+.cores{display:grid;gap:6px;margin:.8rem auto .3rem;max-width:300px}
+.cores i{display:grid;place-items:center;border:2.2px solid var(--ink);border-radius:8px 4px 9px 5px;background:var(--white);font-style:normal;font-family:var(--hand);font-weight:700}
+.cores.cpu{grid-template-columns:1fr}
+.cores.cpu i{height:46px;font-size:1.35rem;background:var(--blue-soft)}
+.cores.gpu{grid-template-columns:repeat(10,1fr);gap:4px}
+.cores.gpu i{aspect-ratio:1;border-width:1.6px;font-size:.75rem;background:var(--yellow-soft);animation:wave 2.6s ease-in-out infinite;animation-delay:calc(var(--k)*28ms)}
+@keyframes wave{0%,70%,100%{background:var(--yellow-soft)}35%{background:var(--yellow)}}
+.cap{text-align:center;font-family:var(--hand);font-weight:700;font-size:1.3rem;margin:0}
+
+/* race */
+.race{border:2.4px dashed var(--ink-soft);border-radius:var(--r2);padding:.8rem 1rem;margin:1rem 0;background:var(--paper)}
+.lane{display:grid;grid-template-columns:11rem 1fr 5rem;align-items:center;gap:.7rem;margin:.45rem 0}
+@media (max-width:600px){.lane{grid-template-columns:1fr;gap:.2rem}}
+.lane-name{font-family:var(--hand);font-weight:700;font-size:1.3rem}
+.cells{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+.cells i{height:26px;border:2px solid var(--ink);border-radius:6px 3px 7px 4px;background:var(--white)}
+.race.run .seq i{animation:fillc .3s forwards;animation-delay:calc(var(--k)*.38s)}
+.race.run .par i{animation:fillc .3s .1s forwards}
+.race.run .par i{--fill:var(--yellow)}
+@keyframes fillc{to{background:var(--fill,var(--blue))}}
+.lane-time{font-family:var(--hand);font-weight:700;font-size:1.3rem;color:var(--red)}
+@media (prefers-reduced-motion:reduce){.race.run .seq i{background:var(--blue)}.race.run .par i{background:var(--yellow)}}
+
+/* hand-drawn tree */
+.tree,.tree ul{list-style:none;margin:0;padding:0}
+.tree{font-family:var(--hand);font-weight:700;font-size:1.35rem;line-height:1.2;margin:.6rem 0}
+.tree ul{padding-left:1.6rem;position:relative}
+.tree li{position:relative;padding:.18rem 0 .18rem .2rem}
+.tree ul>li::before{content:"";position:absolute;left:-1rem;top:0;bottom:0;border-left:2.2px solid var(--ink-soft)}
+.tree ul>li:last-child::before{bottom:auto;height:1.05em}
+.tree ul>li::after{content:"";position:absolute;left:-1rem;top:1.05em;width:.85rem;border-top:2.2px solid var(--ink-soft)}
+.t-root{display:inline-block;background:var(--ink);color:var(--yellow);padding:0 .7rem;border-radius:var(--r1)}
+.t-branch{display:inline-block;background:var(--blue-soft);color:var(--blue);border:2px solid var(--blue);padding:0 .55rem;border-radius:var(--r2)}
+.t-leaf{font-family:var(--body);font-weight:400;font-size:1.02rem}
+
+/* stack (CUDA) */
+.stack{list-style:none;padding:0;margin:.8rem 0;display:grid;gap:0}
+.stack>li{position:relative;display:grid;grid-template-columns:minmax(150px,14rem) 1fr;gap:.9rem;align-items:center;border:2.4px solid var(--ink);border-radius:var(--r1);padding:.5rem .8rem;box-shadow:var(--shadow);background:var(--white);margin-bottom:34px}
+.stack>li:nth-child(even){border-radius:var(--r2)}
+.stack>li:last-child{margin-bottom:0}
+.stack>li:not(:last-child)::after{content:"↓";position:absolute;left:5.5rem;bottom:-33px;font-family:var(--hand);font-size:1.7rem;color:var(--ink-soft);line-height:1}
+.stack b{font-family:var(--hand);font-size:1.45rem;line-height:1.05}
+.stack span{font-size:1rem}
+.stack .sw{background:var(--blue-soft)}
+.stack .cu{background:var(--yellow-soft);border-color:var(--ink);border-width:3px}
+.stack .hw{background:var(--red-soft)}
+.stack .sub{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.3rem}
+.stack .sub i{font-style:normal;font-size:.9rem;border:1.6px solid var(--ink);border-radius:999px;padding:0 .5rem;background:var(--white)}
+@media (max-width:600px){.stack>li{grid-template-columns:1fr;gap:.1rem}}
+.legend{display:flex;flex-wrap:wrap;gap:.5rem 1rem;font-size:.92rem}
+.legend span::before{content:"";display:inline-block;width:14px;height:14px;border:2px solid var(--ink);border-radius:4px;margin-right:.35rem;vertical-align:-2px;background:var(--c)}
+
+/* tables */
+.table-wrap{overflow-x:auto;margin:.9rem 0;-webkit-overflow-scrolling:touch}
+.sk-table{width:100%;border-collapse:separate;border-spacing:0;border:2.4px solid var(--ink);border-radius:14px 22px 12px 26px;overflow:hidden;background:var(--white);font-size:1rem;min-width:0}
+@media (max-width:700px){.sk-table{min-width:520px}}
+.sk-table th,.sk-table td{padding:.45rem .7rem;text-align:left;vertical-align:top;border-bottom:1.6px dashed rgba(28,31,38,.2)}
+.sk-table thead th{font-family:var(--hand);font-size:1.35rem;background:var(--ink);color:var(--yellow);border-bottom:none}
+.sk-table tbody th{font-family:var(--hand);font-size:1.25rem;font-weight:700;background:var(--paper)}
+.sk-table tbody tr:last-child th,.sk-table tbody tr:last-child td{border-bottom:none}
+.sk-table tbody tr:hover td{background:var(--yellow-soft)}
+.sk-table.vs thead th:nth-child(2){background:var(--red)}
+.sk-table.vs thead th:nth-child(3){background:var(--blue);color:#fff}
+
+/* code */
+.code{margin:.8rem 0;border:2.3px solid var(--ink);border-radius:12px 18px 10px 20px;background:#fffdf6;box-shadow:var(--shadow);overflow:hidden}
+.code-top{display:flex;justify-content:space-between;align-items:center;padding:.15rem .7rem;background:var(--ink);color:var(--yellow);font-family:var(--hand);font-weight:700;font-size:1.1rem}
+.copy-btn{font-family:var(--hand);font-weight:700;font-size:1rem;background:var(--yellow);color:var(--ink);border:1.6px solid var(--yellow);border-radius:999px;padding:0 .6rem;cursor:pointer}
+.code pre{margin:0;padding:.7rem .9rem;overflow-x:auto;border-left:4px solid var(--red);background-image:linear-gradient(rgba(29,78,216,.05) 1px,transparent 1px);background-size:100% 1.5em}
+.code code{font-family:ui-monospace,Consolas,"Cascadia Mono","Courier New",monospace;font-size:.88rem;line-height:1.5;color:var(--ink);white-space:pre}
+
+/* steps */
+.steps{counter-reset:st;list-style:none;padding:0;margin:.8rem 0;display:grid;gap:.5rem}
+.steps>li{counter-increment:st;position:relative;padding:.35rem .6rem .35rem 2.8rem;border:2px solid var(--ink);border-radius:var(--r2);background:var(--white)}
+.steps>li::before{content:counter(st);position:absolute;left:.55rem;top:.35rem;width:1.7rem;height:1.7rem;display:grid;place-items:center;background:var(--blue);color:#fff;border-radius:50% 45% 55% 48%;font-family:var(--hand);font-weight:700;font-size:1.15rem}
+.steps b{font-family:var(--hand);font-size:1.3rem}
+.check{list-style:none;padding:0;margin:.4rem 0 0;display:grid;gap:.2rem;font-family:var(--hand);font-weight:700;font-size:1.35rem}
+.check li::before{content:"✓ ";color:var(--green)}
+
+/* CIDR calculator */
+.cidr-calc{border:2.6px solid var(--ink);border-radius:var(--r3);padding:.9rem 1.1rem;background:var(--yellow-soft);box-shadow:var(--shadow);margin:1rem 0}
+.cidr-calc h4{margin:0 0 .4rem;font-family:var(--hand);font-size:1.7rem;line-height:1}
+.cidr-row{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center}
+.cidr-row label{font-family:var(--hand);font-weight:700;font-size:1.35rem;display:flex;align-items:center;gap:.4rem}
+.cidr-row input,.cidr-row select{font-family:ui-monospace,Consolas,monospace;font-size:1rem;padding:.25rem .5rem;border:2px solid var(--ink);border-radius:8px 4px 9px 5px;background:var(--white);color:var(--ink)}
+.cidr-row input{width:10.5rem}
+.cidr-out{display:block;margin-top:.6rem;font-size:1.05rem;line-height:1.5}
+.bits{display:flex;flex-wrap:wrap;gap:2px;margin-top:.6rem;font-family:ui-monospace,Consolas,monospace;font-size:.8rem}
+.bits i{font-style:normal;width:1.2rem;height:1.5rem;display:grid;place-items:center;border:1.4px solid var(--ink);border-radius:3px}
+.bits i.n{background:var(--blue);color:#fff}
+.bits i.h{background:var(--white)}
+.bits .dot{align-self:end;font-weight:700;padding:0 2px}
+
+/* architecture */
+.arch-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;margin-top:1rem}
+.arch-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media (max-width:760px){.arch-scroll svg{min-width:680px}}
+.hot{cursor:pointer;outline:none}
+.hot rect,.hot use,.hot path.hp{transition:stroke .2s,stroke-width .2s,fill .2s,color .2s}
+.hot:hover rect,.hot:focus-visible rect{stroke:var(--blue);stroke-width:3.6}
+.hot:hover use,.hot:focus-visible use{color:var(--blue)}
+.hot.on rect{stroke:var(--red);stroke-width:4}
+.hot.on use{color:var(--red)}
+.info-panel{scroll-margin-bottom:24px;border:2.6px solid var(--ink);border-radius:var(--r3);background:var(--yellow-soft);padding:.9rem 1rem;box-shadow:var(--shadow-lg);min-height:200px}
+.info-panel h4{margin:0 0 .3rem;font-family:var(--hand);font-size:1.9rem;line-height:1;color:var(--red)}
+.info-panel dl{margin:0;display:grid;gap:.6rem 1.2rem;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.info-panel dt{font-family:var(--hand);font-weight:700;font-size:1.2rem;color:var(--blue);line-height:1}
+.info-panel dd{margin:0;font-size:.98rem}
+.info-panel .hint{font-family:var(--hand);font-weight:700;font-size:1.4rem;color:var(--ink-soft)}
+
+/* interview */
+.qa-group{font-family:var(--hand);font-size:clamp(1.7rem,3.4vw,2.2rem);margin:1.4rem 0 .5rem;line-height:1}
+.qa-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:.7rem;align-items:start}
+@media (max-width:420px){.qa-list{grid-template-columns:1fr}}
+.qa .term-head{font-size:1.35rem}
+.qa .qn{display:grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:50% 44% 56% 47%;border:2.2px solid var(--red);color:var(--red);font-size:1.1rem}
+.qa .term-body p{margin:0;font-size:1rem}
+
+/* lab */
+.lab-step{border:2.4px solid var(--ink);border-radius:var(--r1);background:var(--white);padding:.9rem 1.1rem;margin:1rem 0;box-shadow:var(--shadow)}
+.lab-step:nth-child(even){border-radius:var(--r2)}
+.lab-step h4{margin:0;font-family:var(--hand);font-size:clamp(1.6rem,3vw,2rem);line-height:1.05}
+.lab-step h4 .n{color:#fff;background:var(--blue);border-radius:50% 44% 56% 47%;display:inline-grid;place-items:center;width:2.1rem;height:2.1rem;margin-right:.4rem;font-size:1.3rem;vertical-align:.1em}
+.lab-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:.2rem}
+.lab-cols h5{margin:.5rem 0 .2rem;font-family:var(--hand);font-size:1.3rem;color:var(--ink-soft)}
+.lab-cols ul{margin:0;padding-left:1.1rem}
+.expect{margin:.5rem 0 0;padding:.4rem .7rem;border-left:4px solid var(--green);background:rgba(34,132,77,.07);border-radius:0 12px 12px 0}
+.expect b{color:var(--green);font-family:var(--hand);font-size:1.2rem}
+
+/* closing */
+.closing{text-align:center}
+.closing blockquote{max-width:920px;margin:1rem auto;font-family:var(--hand);font-weight:700;font-size:clamp(1.6rem,3.6vw,2.4rem);line-height:1.2}
+.telugu{font-family:var(--hand);font-weight:700;font-size:clamp(1.8rem,4.4vw,3rem);line-height:1.15;color:var(--red);margin:1.4rem 0 .2rem}
+.next-box{display:inline-flex;align-items:center;gap:1rem;flex-wrap:wrap;justify-content:center;margin-top:1.4rem;padding:.8rem 1.4rem;border:3px solid var(--ink);border-radius:var(--r1);background:var(--ink);color:var(--yellow);font-family:var(--hand);font-weight:700;font-size:clamp(1.8rem,4vw,2.8rem);box-shadow:var(--shadow-lg);transform:rotate(-1deg)}
+.next-box a{color:#fff;font-size:1.2rem}
+/* ================= DAY 2 & 3 additions ================= */
+.name-break{display:flex;flex-wrap:wrap;gap:.4rem;margin:.9rem 0}
+.np{display:flex;flex-direction:column;align-items:center;border:2.4px solid var(--ink);border-radius:var(--r1);background:var(--white);box-shadow:var(--shadow);padding:.2rem .8rem .3rem}
+.np:nth-child(even){border-radius:var(--r2);background:var(--yellow-soft)}
+.np b{font-family:var(--hand);font-size:clamp(1.8rem,4vw,2.6rem);line-height:1;color:var(--blue);letter-spacing:.06em}
+.np:nth-child(3) b{color:var(--red)}
+.np i{font-style:normal;font-size:.85rem;color:var(--ink-soft)}
+.nm-result{display:inline-block;font-family:var(--hand);font-weight:700;font-size:2rem;letter-spacing:.08em;color:var(--blue);margin-bottom:.2rem}
+.cidr-row input[type=checkbox]{width:auto;accent-color:var(--blue)}
+.sim tbody tr.hit td,.sim tbody tr.hit th{background:var(--yellow)}
+.sim tbody tr.skip td,.sim tbody tr.skip th{opacity:.45}
+.port-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:.7rem;margin:.9rem 0}
+.port{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:0 .6rem;border:2.3px solid var(--ink);border-radius:var(--r2);background:var(--white);padding:.4rem .7rem;box-shadow:var(--shadow)}
+.port:nth-child(odd){border-radius:var(--r1)}
+.port b{grid-row:span 2;font-family:var(--hand);font-size:2rem;color:var(--red);line-height:1}
+.port span{font-family:var(--hand);font-weight:700;font-size:1.35rem;line-height:1.1}
+.port i{font-style:normal;font-size:.88rem;color:var(--ink-soft);line-height:1.2}
+.sk-table.vs thead th:nth-child(4){background:var(--green);color:#fff}
+.lab-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem;margin:1rem 0}
+.lab-link{display:grid;gap:.25rem;text-decoration:none;color:var(--ink);background:var(--white);border:2.8px solid var(--ink);border-radius:var(--r1);box-shadow:var(--shadow-lg);padding:1rem 1.1rem;transition:transform .15s,box-shadow .15s}
+.lab-link:nth-child(even){border-radius:var(--r2)}
+.lab-link:hover{transform:translate(-2px,-3px) rotate(-.5deg);box-shadow:8px 10px 0 rgba(28,31,38,.15);background:var(--yellow-soft)}
+.ll-day{justify-self:start;font-family:var(--hand);font-weight:700;font-size:1.1rem;color:#fff;background:var(--red);padding:0 .6rem;border-radius:var(--r2);transform:rotate(-2deg)}
+.lab-link b{font-family:var(--hand);font-size:clamp(1.6rem,3vw,2.1rem);line-height:1.05;color:var(--blue)}
+.lab-link span:not(.ll-day){font-size:1rem}
+.lab-link i{font-style:normal;font-size:.9rem;color:var(--ink-soft)}
+.lab-step .lede{margin:.4rem 0 .2rem}
+.lab-step .table-wrap{margin:.5rem 0}
+.mesh-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:.6rem}
+@media (max-width:640px){.mesh-grid{grid-template-columns:1fr}}
+.mesh-svg{width:100%;height:auto;display:block;background:var(--white);border:2px dashed var(--ink-soft);border-radius:var(--r2)}
+.mesh-svg .ml line{stroke:var(--blue);stroke-width:2;stroke-linecap:round;opacity:.75}
+.mesh-svg .mn circle{fill:var(--yellow-soft);stroke:var(--ink);stroke-width:2.2}
+.mesh-svg .mn circle.hub{fill:var(--yellow)}
+.mesh-svg text{font-family:var(--hand);font-weight:700;font-size:15px;text-anchor:middle;fill:var(--ink)}
+</style>
+</head>
+<body>
+
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <marker id="ah" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1.5 1.5 L10.5 6 L1.5 10.5" fill="none" stroke="#1c1f26" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="ahb" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1.5 1.5 L10.5 6 L1.5 10.5" fill="none" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <symbol id="i-laptop" viewBox="0 0 64 64"><rect x="12" y="13" width="40" height="28" rx="3"/><path d="M5 47h54l-4 6H9z"/><path d="M26 23l-5 4.5 5 4.5M38 23l5 4.5-5 4.5M34 21l-4 13"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 64 64"><path d="M18 47h30a10 10 0 0 0 1.5-19.9A14 14 0 0 0 22.4 23 11 11 0 0 0 18 47z"/><path d="M26 38h14" stroke-dasharray="3 5"/></symbol>
+  <symbol id="i-server" viewBox="0 0 64 64"><rect x="13" y="7" width="38" height="14" rx="2.5"/><rect x="13" y="25" width="38" height="14" rx="2.5"/><rect x="13" y="43" width="38" height="14" rx="2.5"/><path d="M19 14h11M19 32h11M19 50h11"/><circle cx="44" cy="14" r="1.8"/><circle cx="44" cy="32" r="1.8"/><circle cx="44" cy="50" r="1.8"/></symbol>
+  <symbol id="i-container" viewBox="0 0 64 64"><rect x="9" y="27" width="15" height="12"/><rect x="25" y="27" width="15" height="12"/><rect x="41" y="27" width="15" height="12"/><rect x="25" y="14" width="15" height="12"/><path d="M14 29v8M19 29v8M30 29v8M35 29v8M46 29v8M51 29v8M30 16v8M35 16v8"/><path d="M5 46c6 5 12 5 18 0s12-5 18 0 12 5 18 0"/></symbol>
+  <symbol id="i-k8s" viewBox="0 0 64 64"><path d="M32 8 L50.8 17 L55.4 37.4 L42.4 53.6 L21.6 53.6 L8.6 37.4 L13.2 17 Z"/><circle cx="32" cy="32" r="6"/><path d="M32 26V15M36.7 28.3l8.6-6.9M37.9 33.3l10.7 2.4M34.6 37.4l4.8 9.9M29.4 37.4l-4.8 9.9M26.1 33.3l-10.7 2.4M27.3 28.3l-8.6-6.9"/></symbol>
+  <symbol id="i-brain" viewBox="0 0 64 64"><path d="M30 11c-6-3-14 1-14 8-6 1-9 8-5 13-3 5 0 12 6 12 1 6 8 9 13 5z"/><path d="M34 11c6-3 14 1 14 8 6 1 9 8 5 13 3 5 0 12-6 12-1 6-8 9-13 5z"/><path d="M30 11v38M34 11v38M21 23c3 0 6 2 6 6M43 23c-3 0-6 2-6 6M19 38c3-1 6 0 8 3M45 38c-3-1-6 0-8 3"/></symbol>
+  <symbol id="i-db" viewBox="0 0 64 64"><ellipse cx="32" cy="14" rx="18" ry="6"/><path d="M14 14v36c0 3.3 8 6 18 6s18-2.7 18-6V14"/><path d="M14 26c0 3.3 8 6 18 6s18-2.7 18-6M14 38c0 3.3 8 6 18 6s18-2.7 18-6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 64 64"><path d="M32 6l20 8v14c0 14-9 24-20 30C21 52 12 42 12 28V14z"/><path d="M23 31l6 6 12-13"/></symbol>
+  <symbol id="i-git" viewBox="0 0 64 64"><circle cx="20" cy="13" r="5"/><circle cx="20" cy="51" r="5"/><circle cx="45" cy="22" r="5"/><path d="M20 18v28M45 27c0 13-25 8-25 19"/></symbol>
+  <symbol id="i-graph" viewBox="0 0 64 64"><path d="M9 7v47h47"/><path d="M15 44l10-13 8 7 10-17 9 7"/><circle cx="43" cy="21" r="2.2"/></symbol>
+  <symbol id="i-robot" viewBox="0 0 64 64"><rect x="14" y="20" width="36" height="28" rx="7"/><path d="M32 20v-8"/><circle cx="32" cy="9" r="3"/><circle cx="25" cy="32" r="3.6"/><circle cx="39" cy="32" r="3.6"/><path d="M25 41h14M8 29v11M56 29v11M22 48v7M42 48v7"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 64 64"><path d="M32 7L59 55H5z"/><path d="M32 23v15"/><circle cx="32" cy="46" r="1.9"/></symbol>
+  <symbol id="i-user" viewBox="0 0 64 64"><circle cx="32" cy="20" r="9"/><path d="M14 55c2-12 9-19 18-19s16 7 18 19"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 64 64"><circle cx="32" cy="32" r="7"/><circle cx="32" cy="32" r="16"/><path d="M32 8v8M32 48v8M8 32h8M48 32h8M15 15l6 6M43 43l6 6M49 15l-6 6M21 43l-6 6"/></symbol>
+  <symbol id="i-blocks" viewBox="0 0 64 64"><path d="M32 7l20 10v22L32 49 12 39V17z"/><path d="M12 17l20 10 20-10M32 27v22"/><path d="M8 52l24 6 24-6" stroke-dasharray="3 5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 64 64"><rect x="14" y="28" width="36" height="26" rx="3"/><path d="M22 28v-8a10 10 0 0 1 20 0v8"/><circle cx="32" cy="40" r="3"/><path d="M32 43v5"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 64 64"><path d="M13 30a19 19 0 0 1 33-11"/><path d="M47 10v9h-9"/><path d="M51 34a19 19 0 0 1-33 11"/><path d="M17 54v-9h9"/></symbol>
+  <symbol id="i-rocket" viewBox="0 0 64 64"><path d="M32 5c10 8 12 20 8 34H24C20 25 22 13 32 5z"/><circle cx="32" cy="21" r="4"/><path d="M24 31l-8 9v7l8-4M40 31l8 9v7l-8-4M28 45l4 11 4-11"/></symbol>
+  <symbol id="i-search" viewBox="0 0 64 64"><circle cx="27" cy="27" r="15"/><path d="M38 38l16 16M20 24a8 8 0 0 1 7-5"/></symbol>
+  <symbol id="i-book" viewBox="0 0 64 64"><path d="M10 12h17c3 0 5 2 5 5v37c0-2-2-4-5-4H10zM54 12H37c-3 0-5 2-5 5v37c0-2 2-4 5-4h17z"/><path d="M16 22h10M16 30h10M38 22h10M38 30h10"/></symbol>
+  <symbol id="i-term" viewBox="0 0 64 64"><rect x="7" y="11" width="50" height="42" rx="4"/><path d="M7 20h50M15 30l8 6-8 6M28 44h13"/></symbol>
+  <symbol id="i-net" viewBox="0 0 64 64"><circle cx="32" cy="13" r="6"/><circle cx="13" cy="49" r="6"/><circle cx="51" cy="49" r="6"/><circle cx="32" cy="35" r="4"/><path d="M32 19v12M28.5 37.5L17 45M35.5 37.5L47 45M19 49h26"/></symbol>
+  <symbol id="i-pipe" viewBox="0 0 64 64"><rect x="4" y="24" width="14" height="16" rx="2"/><rect x="25" y="24" width="14" height="16" rx="2"/><rect x="46" y="24" width="14" height="16" rx="2"/><path d="M18 32h7M39 32h7M22 29l3 3-3 3M43 29l3 3-3 3"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 64 64"><path d="M32 8l24 12-24 12L8 20z"/><path d="M8 32l24 12 24-12M8 44l24 12 24-12"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 64 64"><rect x="18" y="18" width="28" height="28" rx="3"/><rect x="26" y="26" width="12" height="12"/><path d="M24 10v8M32 10v8M40 10v8M24 46v8M32 46v8M40 46v8M10 24h8M10 32h8M10 40h8M46 24h8M46 32h8M46 40h8"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 64 64"><path d="M23 7v12M41 7v12"/><path d="M16 19h32v10a16 16 0 0 1-32 0z"/><path d="M32 45v12"/></symbol>
+  <symbol id="i-target" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><circle cx="32" cy="32" r="13"/><circle cx="32" cy="32" r="4"/><path d="M45 19l10-10M49 9h6v6"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 64 64"><path d="M5 32s10-16 27-16 27 16 27 16-10 16-27 16S5 32 5 32z"/><circle cx="32" cy="32" r="7"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 64 64"><path d="M9 13h46v29H30l-11 10V42H9z"/><path d="M18 23h28M18 31h18"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 64 64"><circle cx="14" cy="18" r="4"/><circle cx="22" cy="44" r="4"/><circle cx="38" cy="14" r="4"/><circle cx="48" cy="40" r="4"/><circle cx="33" cy="30" r="4"/><path d="M8 56h50M8 56V6" stroke-dasharray="2 5"/></symbol>
+  <symbol id="i-gpu" viewBox="0 0 64 64"><rect x="5" y="16" width="54" height="30" rx="3"/><circle cx="22" cy="31" r="9"/><circle cx="43" cy="31" r="9"/><path d="M22 24v14M15 31h14M43 24v14M36 31h14M10 46v7M17 46v7M24 46v7M31 46v7M38 46v7"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 64 64"><path d="M32 58s-17-17-17-30a17 17 0 0 1 34 0c0 13-17 30-17 30z"/><circle cx="32" cy="27" r="6"/></symbol>
+  <symbol id="i-building" viewBox="0 0 64 64"><rect x="14" y="9" width="36" height="47"/><path d="M21 17h7M36 17h7M21 27h7M36 27h7M21 37h7M36 37h7M28 56v-9h8v9M6 56h52"/></symbol>
+  <symbol id="i-sign" viewBox="0 0 64 64"><path d="M32 5v54M32 12h18l6 7-6 7H32M32 31H14l-6 7 6 7h18M22 59h20"/></symbol>
+  <symbol id="i-wall" viewBox="0 0 64 64"><rect x="6" y="13" width="52" height="38"/><path d="M6 26h52M6 39h52M20 13v13M40 13v13M12 26v13M30 26v13M50 26v13M20 39v12M40 39v12"/></symbol>
+  <symbol id="i-scale" viewBox="0 0 64 64"><path d="M32 7v47M19 56h26M10 17h44"/><path d="M10 17L4 34h12zM54 17l-6 17h12z"/><circle cx="32" cy="10" r="3"/></symbol>
+  <symbol id="i-hier" viewBox="0 0 64 64"><rect x="24" y="6" width="16" height="12" rx="2"/><rect x="5" y="45" width="16" height="12" rx="2"/><rect x="24" y="45" width="16" height="12" rx="2"/><rect x="43" y="45" width="16" height="12" rx="2"/><path d="M32 18v13M13 45V31h38v14M32 31v14"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 64 64"><circle cx="32" cy="32" r="23"/><path d="M39 22c-3-3-13-4-13 2 0 8 15 4 15 12 0 6-12 6-15 2M32 15v6M32 43v6"/></symbol>
+  <symbol id="i-door" viewBox="0 0 64 64"><path d="M8 7h26v50H8z"/><path d="M26 32h30M47 23l9 9-9 9"/><circle cx="28" cy="34" r="1.6"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 64 64"><path d="M8 18h48v8a6 6 0 0 0 0 12v8H8v-8a6 6 0 0 0 0-12z"/><path d="M24 18v28" stroke-dasharray="3 4"/><path d="M30 28h16M30 36h12"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 64 64"><path d="M8 8h22l26 26-22 22L8 30z"/><circle cx="20" cy="20" r="4"/></symbol>
+  <symbol id="i-calc" viewBox="0 0 64 64"><rect x="14" y="7" width="36" height="50" rx="4"/><rect x="20" y="13" width="24" height="10"/><path d="M21 32h2M31 32h2M41 32h2M21 41h2M31 41h2M41 41h2M21 50h2M31 50h12"/></symbol>
+  <symbol id="i-disk" viewBox="0 0 64 64"><rect x="9" y="12" width="46" height="40" rx="4"/><circle cx="32" cy="30" r="11"/><circle cx="32" cy="30" r="2.5"/><path d="M15 46h6M43 46h6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><path d="M21 33l8 8 15-17"/></symbol>
+  <symbol id="i-mall" viewBox="0 0 64 64"><path d="M6 24l6-14h40l6 14z"/><path d="M6 24c0 5 9 5 9 0 0 5 9 5 9 0 0 5 8 5 8 0 0 5 9 5 9 0 0 5 8 5 8 0 0 5 9 5 9 0"/><path d="M10 28v26h44V28M26 54V38h12v16"/></symbol>
+
+</svg>
+
+<header class="topbar" id="top">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-mark">VEDINC</span>
+      <span class="brand-tag">Day 04 · Azure + AWS DevSecOps | AI | AIOps | SRE</span>
+    </div>
+    <nav aria-label="Day 4 progress">
+      <ol class="phases" id="phases">
+        <li><button class="phase" type="button" data-goto="problem">PROBLEM</button></li>
+        <li class="phase-arrow" aria-hidden="true">→</li>
+        <li><button class="phase" type="button" data-goto="peering">PEERING</button></li>
+        <li class="phase-arrow" aria-hidden="true">→</li>
+        <li><button class="phase" type="button" data-goto="tiers">APP TIERS</button></li>
+        <li class="phase-arrow" aria-hidden="true">→</li>
+        <li><button class="phase" type="button" data-goto="scale">SCALE</button></li>
+        <li class="phase-arrow" aria-hidden="true">→</li>
+        <li><button class="phase" type="button" data-goto="build">BUILD</button></li>
+      </ol>
+    </nav>
+    <div class="actions">
+      <a class="back-link" href="Azure-VMs-Pricing-Ports-and-NSG.html">← VMs &amp; NSG</a>
+      <a class="back-link" href="Lab-Guides/Lab-Connect-Frontend-and-Backend-VNets-with-VNet-Peering.html">Day 4 Lab ↗</a>
+      <button class="btn primary" type="button" id="btnJourney">▶ Play the Story</button>
+      <button class="btn warn" type="button" id="btnPresent" aria-pressed="false">⛶ Presentation Mode</button>
+    </div>
+  </div>
+  <div class="scrollbar" id="scrollbar"></div>
+</header>
+
+<nav class="sidenav" aria-label="Sections"><ol id="sidenavList"></ol></nav>
+
+<main id="main">
+
+<section class="hero" id="hero" data-slide data-nav="Start">
+  <svg class="doodle hide-sm" style="left:-2%;top:40px;width:74px;--rot:-8deg" aria-hidden="true"><use href="#i-net" class="rough"/></svg>
+  <svg class="doodle r hide-sm" style="right:0;top:20px;width:66px;--rot:6deg;animation-delay:-2s" aria-hidden="true"><use href="#i-loop" class="rough"/></svg>
+  <svg class="doodle k hide-sm" style="left:4%;top:300px;width:64px;--rot:10deg;animation-delay:-4s" aria-hidden="true"><use href="#i-hier" class="rough"/></svg>
+  <svg class="doodle hide-sm" style="right:5%;top:280px;width:78px;--rot:-4deg;animation-delay:-1s" aria-hidden="true"><use href="#i-server" class="rough"/></svg>
+
+  <p><span class="day-badge">DAY 04</span></p>
+  <p class="sec-kicker">Stage 1 · Foundations · Azure networking, part 3</p>
+  <h1 class="d1">Two Networks, <span class="hl">One Conversation</span> — <span class="scribble red">VNet Peering</span></h1>
+  <p class="sub"><span>Separate VNets</span> <span>joined privately</span> <span>and how it scales</span></p>
+  <p class="support">UHG's front end and back end now live in <b>separate virtual networks</b>. Separate networks are islands — until you connect them. This chapter shows why they can't talk, how <b>VNet peering</b> joins them over Microsoft's private backbone, how a three-tier application uses that link, and why large organisations move to <b>hub-and-spoke</b>.</p>
+  <ul class="stats" aria-label="What this chapter covers">
+    <li><b>2</b> VNets · 10.0.0.0/16 + 10.1.0.0/16</li><li><b>1</b> peering, both directions</li><li><b>n(n−1)/2</b> the full-mesh problem</li>
+  </ul>
+  <div class="hero-pipe reveal">
+    <div class="board tape">
+      <span class="pipe-label">the story — click any WHY?</span>
+      <ol class="flow flow--h flow--hero" data-why data-flow="Frontend VNet@net &gt; Backend VNet@net &gt; !No Route@alert &gt; Address Space@dots &gt; *VNet Peering@loop &gt; Microsoft Backbone@cloud &gt; Effective Routes@sign &gt; Three Tiers@layers &gt; ^NSG@shield &gt; Non-transitive@alert &gt; *Hub and Spoke@hier &gt; Landing Zone@building"></ol>
+    </div>
+  </div>
+  <div class="hero-note reveal"><span class="sticky">Separate networks are islands.<br>Peering is the bridge — and NSGs are the guards on it. ✍</span></div>
+</section>
+
+<section id="story" data-slide data-phase="problem" data-nav="Opening Story">
+  <div class="board reveal">
+    <p class="sec-kicker">where we left off — and the new requirement</p>
+    <h2 class="sec-title">“Keep the back end in a <span class="scribble">different network</span>.”</h2>
+    <div class="diagram-row">
+      <ol class="flow" data-flow="Day 3: one VNet, two subnets@net &gt; web VM public · DB VM private@server &gt; *New rule: separate VNets per tier@hier &gt; !FE VM pings BE VM → nothing@alert &gt; ^VNet peering@loop &gt; Ping works over private IPs@check"></ol>
+      <div class="dialogue">
+        <p class="qb">Last time both VMs sat in one VNet and could talk by default. What changes now?</p>
+        <p class="ab">The security team wants the front end and the back end in <b>separate VNets</b> — different address spaces, different owners, separate rules.</p>
+        <p class="qb">So the front-end VM just calls 10.1.0.4?</p>
+        <p class="ab red">It can't. Two VNets have no route between them. The ping times out.</p>
+        <p class="ab">Azure's answer is <b>VNet peering</b> — one link, and both sides talk over private IPs.</p>
+        <p class="note">Every DevOps, cloud, infra and SRE engineer meets this weekly: “my two services can't reach each other” — and the first question is always “which network is each one in?”</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="model" data-slide data-phase="problem" data-nav="Today's Map">
+  <div class="board tape reveal">
+    <p class="sec-kicker">the central teaching model</p>
+    <h2 class="sec-title">Every concept answers a <span class="hl">question the network raises</span>.</h2>
+    <ul class="pm"><li><span class="need">Why can't two VNets talk?</span><span class="arr" aria-hidden="true">→</span><a href="#islands">No route between them</a></li><li><span class="need">What must be true before connecting?</span><span class="arr" aria-hidden="true">→</span><a href="#overlap">Non-overlapping ranges</a></li><li><span class="need">How do we connect them?</span><span class="arr" aria-hidden="true">→</span><a href="#peering">VNet peering</a></li><li><span class="need">What do the checkboxes mean?</span><span class="arr" aria-hidden="true">→</span><a href="#settings">Peering settings</a></li><li><span class="need">How do I prove it worked?</span><span class="arr" aria-hidden="true">→</span><a href="#routes">Status + routes</a></li><li><span class="need">Other region, subscription, tenant?</span><span class="arr" aria-hidden="true">→</span><a href="#scope">Global &amp; cross-tenant</a></li><li><span class="need">Does it cost anything?</span><span class="arr" aria-hidden="true">→</span><a href="#cost">Peering cost</a></li><li><span class="need">Why separate tiers at all?</span><span class="arr" aria-hidden="true">→</span><a href="#tiers">Front end · back end · DB</a></li><li><span class="need">Peering opened everything — now what?</span><span class="arr" aria-hidden="true">→</span><a href="#guard">NSGs on peered VNets</a></li><li><span class="need">Three VNets — one peering enough?</span><span class="arr" aria-hidden="true">→</span><a href="#transitive">Non-transitive</a></li><li><span class="need">Fifty VNets?</span><span class="arr" aria-hidden="true">→</span><a href="#hubspoke">Hub-and-spoke</a></li><li><span class="need">Static IP, password, quota?</span><span class="arr" aria-hidden="true">→</span><a href="#goodtoknow">Good to know</a></li></ul>
+    <p class="note center" style="margin-top:1rem">Click any answer to jump to it. Each card opens with <b>WHY → WHAT → HOW → REAL WORLD → HANDS-ON → INTERVIEW</b>.</p>
+  </div>
+</section>
+
+<div class="roadmap-head reveal" style="margin-top:2.4rem">
+  <div>
+    <p class="sec-kicker">how to read this page</p>
+    <p style="margin:.2rem 0 0;color:var(--ink-soft)">Every concept card follows the same path: <b>WHY → WHAT → HOW → REAL WORLD → HANDS-ON → INTERVIEW</b>. Click a card title to open it.</p>
+  </div>
+  <button class="btn" type="button" id="btnExpandAll" aria-pressed="false">⇕ Expand all concepts</button>
+</div>
+<div class="roadmap" id="roadmapList">
+
+<!-- PART 1 -->
+<div class="stage-divider reveal" id="part1" data-phase="problem" data-nav="Part 1 · The Problem" data-slide><span class="sd-num">PART 1</span><span class="sd-name">Separate Networks Are Islands</span><span class="sd-sec">Why the front end can't reach the back end</span></div>
+
+<article class="stage reveal " id="islands" data-slide data-phase="problem" data-nav="No Route">
+  <span class="stage-tag">PROBLEM</span>
+  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="islands-more"><span class="stage-num">01</span><svg class="stage-ic" aria-hidden="true"><use href="#i-alert" class="rough"/></svg><span class="stage-name">Two VNets Can't Talk by Default</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
+
+  <p class="lede">Think of <b>two colleges</b>, or two homes, each with its own private network. Inside one college every computer can talk; between the colleges there is no path unless someone installs a <b>router</b>. Azure VNets behave the same way.</p>
+  <div class="vs-grid">
+    <div class="vs-col"><h4 class="blue">Inside one VNet</h4><p>Every subnet can reach every other — Azure adds the route automatically and the NSG default <code>AllowVnetInBound</code> permits it. (Day 3.)</p></div>
+    <div class="vs-col"><h4 class="red">Between two VNets</h4><p>No route at all. From UHG-FE-VM01, <code>ping 10.1.0.4</code> and <code>ssh devopsuser@10.1.0.4</code> just time out.</p></div>
+  </div>
+  <div class="code"><div class="code-top"><span>on the front-end VM — before peering</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>ping -c 4 10.1.0.4
+# 4 packets transmitted, 0 received, 100% packet loss
+ssh -o ConnectTimeout=10 devopsuser@10.1.0.4
+# ssh: connect to host 10.1.0.4 port 22: Connection timed out</code></pre></div>
+  <div class="collapse" id="islands-more"><div><div class="more-grid six">
+    <div class="more why"><h4>WHY</h4><p>Isolation is the default so that one team's network can never accidentally reach another's.</p></div>
+    <div class="more what"><h4>WHAT</h4><p>A VNet's routes cover only its own address space. Traffic to other private ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) outside it hits a default route with next hop <b>None</b> — it is dropped.</p></div>
+    <div class="more how"><h4>HOW</h4><p>Check the NIC's <b>effective routes</b>: you'll see the local VNet range as <code>VirtualNetwork</code> and 10.0.0.0/8 as <code>None</code>.</p></div>
+    <div class="more real"><h4>REAL WORLD</h4><p>“The service is up but the other team can't connect” is very often two VNets without peering.</p></div>
+    <div class="more lab"><h4>HANDS-ON</h4><p>Day 4 lab, part C: ping and SSH the back end before peering and look at the effective routes.</p></div>
+    <div class="more iv"><h4>INTERVIEW</h4><p class="q">Two VMs in different VNets can't communicate. What's your first check?</p><p>Which VNet each is in and whether those VNets are peered (or otherwise connected). Then effective routes, NSG effective rules, and that the address spaces don't overlap.</p></div>
+  </div></div></div>
+</article>
+<div class="connector" aria-hidden="true"></div>
+
+<article class="stage reveal " id="overlap" data-slide data-phase="problem" data-nav="Non-overlapping Ranges">
+  <span class="stage-tag">PROBLEM</span>
+  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="overlap-more"><span class="stage-num">02</span><svg class="stage-ic" aria-hidden="true"><use href="#i-dots" class="rough"/></svg><span class="stage-name">Plan Address Spaces That Never Overlap</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
+
+  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">VNet</th><th scope="col">Address space</th><th scope="col">Subnet</th><th scope="col">First VM</th></tr></thead><tbody>
+    <tr><th scope="row">uhg-fe-vnet (front end)</th><td>10.0.0.0/16</td><td>fe-subnet · 10.0.0.0/24</td><td>10.0.0.4</td></tr>
+    <tr><th scope="row">uhg-be-vnet (back end)</th><td>10.<b class="red">1</b>.0.0/16</td><td>be-subnet · 10.1.0.0/24</td><td>10.1.0.4</td></tr>
+  </tbody></table></div>
+  <p class="sticky blue wide">Two VNets <i>may</i> use the same range if they will never connect. The moment they need peering, the ranges must not overlap — so plan unique ranges for every VNet (and on-premises network) from day one.</p>
+  <div class="collapse" id="overlap-more"><div><div class="more-grid six">
+    <div class="more why"><h4>WHY</h4><p>If both sides own 10.0.0.4, a packet to 10.0.0.4 has two possible destinations — routing breaks.</p></div>
+    <div class="more what"><h4>WHAT</h4><p>Azure refuses to peer VNets whose address spaces overlap.</p></div>
+    <div class="more how"><h4>HOW</h4><p>Keep an IP plan: one /16 per VNet (10.0.x, 10.1.x, 10.2.x…), never reused across environments that might connect.</p></div>
+    <div class="more real"><h4>REAL WORLD</h4><p>Re-addressing a live VNet because it overlaps a new partner network is one of the most painful migrations in cloud networking.</p></div>
+    <div class="more lab"><h4>HANDS-ON</h4><p>Optional: create a third VNet with 10.0.0.0/16 and try to peer it with uhg-fe-vnet — note the error.</p></div>
+    <div class="more iv"><h4>INTERVIEW</h4><p class="q">Can two VNets with the same address space exist? Can they be peered?</p><p>They can exist (in the same or different regions), but they cannot be peered while their address spaces overlap.</p></div>
+  </div></div></div>
+</article>
+<div class="connector" aria-hidden="true"></div>
+
+<!-- PART 2 -->
+<div class="stage-divider reveal" id="part2" data-phase="peering" data-nav="Part 2 · VNet Peering" data-slide><span class="sd-num">PART 2</span><span class="sd-name">VNet Peering</span><span class="sd-sec">One link, private IPs, Microsoft backbone</span></div>
+
+<article class="stage reveal " id="peering" data-slide data-phase="peering" data-nav="What Is Peering">
+  <span class="stage-tag">PEERING</span>
+  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="peering-more"><span class="stage-num">03</span><svg class="stage-ic" aria-hidden="true"><use href="#i-loop" class="rough"/></svg><span class="stage-name">What Is VNet Peering?</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
+
+  <div class="def-big">VNet peering connects two Azure virtual networks so that resources in each can communicate using <u>private IP addresses</u>, over the Microsoft backbone network.</div>
+  <ol class="flow flow--h flow--sm" data-flow="UHG-FE-VM01 · 10.0.0.4@server &gt; *peering link@loop &gt; Microsoft backbone@cloud &gt; ^UHG-BE-VM01 · 10.1.0.4@server"></ol>
+  <p class="lede">It's like making the two colleges <b>friends</b>: once the friendship exists, everyone in one can talk to everyone in the other. Years ago this meant network engineers, routers and change windows; in Azure it is a few clicks — no gateway, no VPN, no public IPs.</p>
+  <div class="collapse" id="peering-more"><div><div class="more-grid six">
+    <div class="more why"><h4>WHY</h4><p>Applications split across VNets (tiers, teams, environments, regions) still need to talk — privately and fast.</p></div>
+    <div class="more what"><h4>WHAT</h4><p>A pair of peering links, one on each VNet. Traffic stays on Microsoft's private network with low latency and high bandwidth — it never crosses the public internet.</p></div>
+    <div class="more how"><h4>HOW</h4><p>VNet → <b>Settings → Peerings → + Add</b> → choose the remote VNet → allow access → Add. The portal creates both links at once.</p></div>
+    <div class="more real"><h4>REAL WORLD</h4><p>Not only VMs: App Services with VNet integration, AKS clusters and private endpoints in one VNet reach resources in a peered VNet the same way.</p></div>
+    <div class="more lab"><h4>HANDS-ON</h4><p>Day 4 lab, part D.</p></div>
+    <div class="more iv"><h4>INTERVIEW</h4><p class="q">VNet peering vs a VPN gateway (VNet-to-VNet)?</p><p>Peering: no gateway, lowest latency, highest bandwidth, private backbone, per-GB data charge. VNet-to-VNet VPN: traffic goes through VPN gateways with IPsec encryption; bandwidth is limited by the gateway SKU and the gateways cost per hour.</p></div>
+  </div></div></div>
+</article>
+<div class="connector" aria-hidden="true"></div>
+
+<article class="stage reveal " id="settings" data-slide data-phase="peering" data-nav="Peering Settings">
+  <span class="stage-tag">PEERING</span>
+  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="settings-more"><span class="stage-num">04</span><svg class="stage-ic" aria-hidden="true"><use href="#i-gear" class="rough"/></svg><span class="stage-name">The Peering Screen, Field by Field</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
+
+  <p class="lede">Creating the peering from <b>uhg-fe-vnet</b>: the “remote” side is uhg-be-vnet. The screen has a block for the remote side and the same block for the local side — so one form configures <b>both directions</b>.</p>
+  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Field</th><th scope="col">What it means</th><th scope="col">Our choice</th></tr></thead><tbody>
+    <tr><th scope="row">Peering link name (remote / local)</th><td>The name of the link object created on each VNet</td><td><code>uhg-be-to-fe</code> / <code>uhg-fe-to-be</code></td></tr>
+    <tr><th scope="row">Peer whole VNet or specific subnets</th><td>Peering normally joins entire address spaces; subnet-level peering exists for very restricted designs</td><td>Whole virtual network</td></tr>
+    <tr><th scope="row">I know my resource ID</th><td>Paste the remote VNet's resource ID — used for other subscriptions / tenants</td><td>Off · pick subscription + VNet</td></tr>
+    <tr><th scope="row">Allow ‘remote’ to access ‘local’</th><td>The core switch: lets traffic from the other VNet in. Untick it on one side and that direction is blocked</td><td><b class="green">On, both sides</b></td></tr>
+    <tr><th scope="row">Allow ‘remote’ to receive forwarded traffic from ‘local’</th><td>Accept traffic that didn't originate in the peer VNet but was forwarded by a firewall / network virtual appliance (NVA) there</td><td>Off — only needed with an NVA or firewall in the path</td></tr>
+    <tr><th scope="row">Allow gateway or route server in ‘remote’ to forward traffic to ‘local’</th><td><b>Gateway transit</b>: let the other VNet use this VNet's VPN / ExpressRoute gateway or route server</td><td>Off (hub-and-spoke topic)</td></tr>
+    <tr><th scope="row">Enable ‘remote’ to use ‘local’'s remote gateway or route server</th><td><b>Use remote gateways</b>: the spoke side of gateway transit</td><td>Off (hub-and-spoke topic)</td></tr>
+  </tbody></table></div>
+  <p class="mini">Labels differ slightly between portal versions; the four switches are always the same: access, forwarded traffic, gateway transit, use remote gateways.</p>
+  <div class="collapse" id="settings-more"><div><div class="more-grid six">
+    <div class="more why"><h4>WHY</h4><p>Each switch opens a different kind of traffic; open only what the design needs.</p></div>
+    <div class="more what"><h4>WHAT</h4><p>Peering properties: <code>allowVirtualNetworkAccess</code>, <code>allowForwardedTraffic</code>, <code>allowGatewayTransit</code>, <code>useRemoteGateways</code> — set per link, per direction.</p></div>
+    <div class="more how"><h4>HOW</h4><p>Portal: one form, both links. Azure CLI and Terraform: create <b>two</b> peering resources, one on each VNet.</p></div>
+    <div class="more real"><h4>REAL WORLD</h4><p>In hub-and-spoke, the hub allows gateway transit and the spokes use remote gateways, so every spoke shares the hub's single VPN / ExpressRoute connection to on-premises.</p></div>
+    <div class="more lab"><h4>HANDS-ON</h4><p>Create the peering with access on in both directions; leave the other three off.</p></div>
+    <div class="more iv"><h4>INTERVIEW</h4><p class="q">What does “allow forwarded traffic” do?</p><p>It lets the VNet accept traffic that was forwarded by an appliance (e.g. a firewall/NVA) in the peered VNet rather than originating from it. Without it, that forwarded traffic is dropped.</p></div>
+  </div></div></div>
+</article>
+<div class="connector" aria-hidden="true"></div>
+
+<article class="stage reveal " id="routes" data-slide data-phase="peering" data-nav="Status & Routes">
+  <span class="stage-tag">PEERING</span>
+  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="routes-more"><span class="stage-num">05</span><svg class="stage-ic" aria-hidden="true"><use href="#i-sign" class="rough"/></svg><span class="stage-name">Prove It: Peering Status and Effective Routes</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
+
+  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Check</th><th scope="col">Healthy value</th><th scope="col">If not</th></tr></thead><tbody>
+    <tr><th scope="row">Peering status</th><td><b class="green">Connected</b></td><td><i>Initiated</i> — only one side exists (common with CLI/Terraform); <i>Disconnected</i> — the other side was deleted: delete and recreate</td></tr>
+    <tr><th scope="row">Peering sync status</th><td><b class="green">Fully synchronized</b></td><td>After changing a VNet's address space, click <b>Sync</b> on the peering</td></tr>
+    <tr><th scope="row">Effective routes on the FE NIC</th><td>10.1.0.0/16 → next hop <b>VNetPeering</b></td><td>No such route → peering missing or not connected</td></tr>
+  </tbody></table></div>
+  <div class="vs-grid">
+    <div class="vs-col"><h4 class="blue">Azure</h4><p>Routes to the peer's address space are added <b>automatically</b> as system routes. Nothing to edit.</p></div>
+    <div class="vs-col"><h4 class="red">AWS (VPC peering)</h4><p>Creating the peering is not enough — you must also add routes to the peer's CIDR in each VPC's <b>route tables</b>.</p></div>
+  </div>
+  <div class="code"><div class="code-top"><span>on the front-end VM — after peering</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>ping -c 4 10.1.0.4               # 4 received, 0% packet loss
+ssh devopsuser@10.1.0.4          # password prompt → you're on the back-end VM</code></pre></div>
+  <div class="collapse" id="routes-more"><div><div class="more-grid six">
+    <div class="more why"><h4>WHY</h4><p>“Connected” in the portal is a claim; effective routes and a real ping are the proof.</p></div>
+    <div class="more what"><h4>WHAT</h4><p>Effective routes = the routes actually applied to a NIC (system + user-defined + learned). Peering adds a <code>VNetPeering</code> route for the remote address space.</p></div>
+    <div class="more how"><h4>HOW</h4><p>VM → Networking → NIC → <b>Effective routes</b>, or <code>az network nic show-effective-route-table</code>. The VM must be running.</p></div>
+    <div class="more real"><h4>REAL WORLD</h4><p>Network Watcher's <i>Connection troubleshoot</i> and <i>IP flow verify</i> tell you whether a route or an NSG rule is blocking a flow.</p></div>
+    <div class="more lab"><h4>HANDS-ON</h4><p>Compare effective routes before and after peering in the Day 4 lab.</p></div>
+    <div class="more iv"><h4>INTERVIEW</h4><p class="q">After creating a VNet peering, do you need to add routes?</p><p>In Azure, no — system routes with next hop VNetPeering are added automatically. In AWS VPC peering you must add routes to each VPC's route tables.</p></div>
+  </div></div></div>
+</article>
+<div class="connector" aria-hidden="true"></div>
+
+<article class="stage reveal " id="scope" data-slide data-phase="peering" data-nav="Global & Cross-tenant">
+  <span class="stage-tag">PEERING</span>
+  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="scope-more"><span class="stage-num">06</span><svg class="stage-ic" aria-hidden="true"><use href="#i-pin" class="rough"/></svg><span class="stage-name">Regional, Global, Cross-Subscription, Cross-Tenant</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
+
+  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Type</th><th scope="col">Example</th><th scope="col">What's different</th></tr></thead><tbody>
+    <tr><th scope="row">Regional peering</th><td>Both VNets in Canada Central</td><td>The default case</td></tr>
+    <tr><th scope="row">Global peering</th><td>Canada Central ↔ Central India</td><td>Same screen — the remote VNet simply appears in the list. Higher data price; a few services have cross-region limits — check the peering docs for your service</td></tr>
+    <tr><th scope="row">Cross-subscription</th><td>Prod subscription ↔ shared-services subscription</td><td>Pick the other subscription in the dropdown (same tenant), or use <i>I know my resource ID</i></td></tr>
+    <tr><th scope="row">Cross-tenant</th><td>UHG ↔ a partner's Azure tenant</td><td>Use the remote resource ID; you need network permissions (e.g. Network Contributor) on <b>both</b> VNets — the other tenant's admin must grant it</td></tr>
+  </tbody></table></div>
+  <div class="collapse" id="scope-more"><div><div class="more-grid six">
+    <div class="more why"><h4>WHY</h4><p>Real organisations spread VNets across regions (DR), subscriptions (billing, isolation) and even companies (partners).</p></div>
+    <div class="more what"><h4>WHAT</h4><p>The same peering resource, with the remote VNet identified by its full resource ID.</p></div>
+    <div class="more how"><h4>HOW</h4><p>Same portal flow; for another tenant the user needs access in both tenants, and both links must be created.</p></div>
+    <div class="more real"><h4>REAL WORLD</h4><p>A DR region's VNet is globally peered with the primary so replication traffic stays private.</p></div>
+    <div class="more lab"><h4>HANDS-ON</h4><p>Optional: put the back-end VNet in another region and peer — the steps are identical.</p></div>
+    <div class="more iv"><h4>INTERVIEW</h4><p class="q">Regional vs global VNet peering?</p><p>Regional connects VNets in the same region; global connects VNets in different regions. Both use the Microsoft backbone and private IPs; global costs more per GB and has a few feature limitations.</p></div>
+  </div></div></div>
+</article>
+<div class="connector" aria-hidden="true"></div>
+
+<article class="stage reveal " id="cost" data-slide data-phase="peering" data-nav="Peering Cost">
+  <span class="stage-tag">PEERING</span>
+  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="cost-more"><span class="stage-num">07</span><svg class="stage-ic" aria-hidden="true"><use href="#i-coin" class="rough"/></svg><span class="stage-name">What Does Peering Cost?</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
+
+  <p class="lede">The peering itself is free to create. You pay for the <b>data</b> that crosses it — on <b>both</b> sides: outbound data from one VNet and inbound data into the other, per GB.</p>
+  <div class="table-wrap"><table class="sk-table vs"><thead><tr><th scope="col">Peering type</th><th scope="col">Data charge</th><th scope="col">Order of magnitude</th></tr></thead><tbody>
+    <tr><th scope="row">Same region</th><td>Inbound + outbound, per GB</td><td>about $0.01 per GB each way</td></tr>
+    <tr><th scope="row">Global (cross-region)</th><td>Inbound + outbound, per GB, by geography zone</td><td>several times higher</td></tr>
+  </tbody></table></div>
+  <p class="sticky blue wide">“Same region is free” is a common myth — it's cheap, not free. For a lab it's fractions of a cent; for a chatty production system moving terabytes, it is a line on the bill. Check the current price in the pricing calculator (Virtual Network → VNet peering).</p>
+  <div class="collapse" id="cost-more"><div><div class="more-grid six">
+    <div class="more why"><h4>WHY</h4><p>Architecture decisions (which tiers share a VNet) change the data bill.</p></div>
+    <div class="more what"><h4>WHAT</h4><p>Per-GB ingress and egress charges for VNet peering, higher for global peering.</p></div>
+    <div class="more how"><h4>HOW</h4><p>Pricing calculator → Virtual Network → add the expected GB per month for intra-region or global peering.</p></div>
+    <div class="more real"><h4>REAL WORLD</h4><p>Keeping chatty services in the same VNet (separated by subnets and NSGs) avoids peering charges entirely.</p></div>
+    <div class="more lab"><h4>HANDS-ON</h4><p>Price 100 GB/month of intra-region peering in the calculator.</p></div>
+    <div class="more iv"><h4>INTERVIEW</h4><p class="q">Is VNet peering traffic in the same region free?</p><p>No. Both inbound and outbound peered traffic are billed per GB, even within one region; global peering costs more.</p></div>
+  </div></div></div>
+</article>
+<div class="connector" aria-hidden="true"></div>
+
+<article class="stage reveal " id="change" data-slide data-phase="peering" data-nav="What You Can't Change">
+  <span class="stage-tag">PEERING</span>
+  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="change-more"><span class="stage-num">08</span><svg class="stage-ic" aria-hidden="true"><use href="#i-lock" class="rough"/></svg><span class="stage-name">What You Can (and Can't) Change Later</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
+
+  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Change</th><th scope="col">Possible?</th><th scope="col">Notes</th></tr></thead><tbody>
+    <tr><th scope="row">Rename a VNet, VM, peering…</th><td><b class="red">No</b></td><td>Almost no Azure resource can be renamed — get names right first (naming convention!)</td></tr>
+    <tr><th scope="row">Add / extend a VNet's address space</th><td><b class="green">Yes</b></td><td>Also on peered VNets; then <b>Sync</b> the peering</td></tr>
+    <tr><th scope="row">Resize a subnet's range</th><td><b class="red">Only when empty</b></td><td>A subnet with resources in it can't have its prefix changed</td></tr>
+    <tr><th scope="row">Move a VM to a different VNet</th><td><b class="red">No</b></td><td>Recreate it (e.g. from its disk) in the target VNet; within the same VNet a NIC can move subnets</td></tr>
+    <tr><th scope="row">Peering settings (access, forwarded…)</th><td><b class="green">Yes</b></td><td>Edit the peering link any time</td></tr>
+  </tbody></table></div>
+  <div class="collapse" id="change-more"><div><div class="more-grid six">
+    <div class="more why"><h4>WHY</h4><p>Knowing what's permanent tells you what to plan carefully before you click Create.</p></div>
+    <div class="more what"><h4>WHAT</h4><p>Immutable: names, a VM's VNet. Mutable with care: address spaces, subnets (when empty), peering settings.</p></div>
+    <div class="more how"><h4>HOW</h4><p>Plan names and IP ranges up front; keep them in code (Terraform) so recreating is cheap.</p></div>
+    <div class="more real"><h4>REAL WORLD</h4><p>A VM created in the wrong VNet is rebuilt in the right one, then the wrong one is deleted.</p></div>
+    <div class="more lab"><h4>HANDS-ON</h4><p>Look for a “Rename” option on your VNet — there isn't one.</p></div>
+    <div class="more iv"><h4>INTERVIEW</h4><p class="q">Can you change a VNet's address space after it's peered?</p><p>Yes — add or modify ranges on the peered VNet, then sync the peering so the remote side learns the new prefixes. Subnet prefixes can change only when the subnet is empty.</p></div>
+  </div></div></div>
+</article>
+<div class="connector" aria-hidden="true"></div>
+
+<article class="stage reveal " id="goodtoknow" data-slide data-phase="peering" data-nav="Good to Know">
+  <span class="stage-tag">PEERING</span>
+  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="goodtoknow-more"><span class="stage-num">09</span><svg class="stage-ic" aria-hidden="true"><use href="#i-book" class="rough"/></svg><span class="stage-name">Good to Know: Static IPs, Passwords, Zones, Quotas</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
+
+  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Question</th><th scope="col">Answer</th></tr></thead><tbody>
+    <tr><th scope="row">Keep a VM's private IP from changing</th><td>VM → Networking → NIC → <b>IP configurations</b> → ipconfig1 → Allocation: <b>Static</b> → Save</td></tr>
+    <tr><th scope="row">Forgot the admin password</th><td>VM → <b>Help → Reset password</b> → user <code>devopsuser</code> → new password → Update. Azure creates only this one admin user; other users are created inside the OS</td></tr>
+    <tr><th scope="row">“No infrastructure redundancy” — which zone am I in?</th><td>None you can rely on: it's a <b>non-zonal</b> VM, placed by Azure. Choose a zone explicitly when you need zone placement</td></tr>
+    <tr><th scope="row">Make a VM private at creation</th><td>Networking tab → Public IP: <b>None</b>. That one setting is the difference</td></tr>
+    <tr><th scope="row">B-series size not offered</th><td>Older B-series sizes are previous-generation; try Bsv2 or a D-series v5/v6 size. Quotas: Subscription → <b>Usage + quotas</b> → request an increase (free trials often can't)</td></tr>
+  </tbody></table></div>
+  <div class="collapse" id="goodtoknow-more"><div><div class="more-grid six">
+    <div class="more why"><h4>WHY</h4><p>These small blockers cost beginners hours; each has a one-screen fix.</p></div>
+    <div class="more what"><h4>WHAT</h4><p>NIC IP allocation, the VMAccess-based password reset, zonal vs non-zonal placement, regional vCPU quotas.</p></div>
+    <div class="more how"><h4>HOW</h4><p>Follow the paths in the table; for quotas pick the region and VM family first.</p></div>
+    <div class="more real"><h4>REAL WORLD</h4><p>Back-end servers that other systems call by IP get static private IPs — or, better, a private DNS name.</p></div>
+    <div class="more lab"><h4>HANDS-ON</h4><p>Make UHG-BE-VM01's private IP static in the Day 4 lab.</p></div>
+    <div class="more iv"><h4>INTERVIEW</h4><p class="q">How do you keep a VM's private IP fixed?</p><p>Set the NIC's IP configuration allocation to Static (an address from the subnet), so it survives deallocation and restarts.</p></div>
+  </div></div></div>
+</article>
+<div class="connector" aria-hidden="true"></div>
+
+<!-- PART 3 -->
+<div class="stage-divider reveal" id="part3" data-phase="tiers" data-nav="Part 3 · App Tiers" data-slide><span class="sd-num">PART 3</span><span class="sd-name">Why Tiers Live Apart</span><span class="sd-sec">Front end, back end, database — and who may talk to whom</span></div>
+
+<article class="stage reveal " id="tiers" data-slide data-phase="tiers" data-nav="Three Tiers">
+  <span class="stage-tag">TIERS</span>
+  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="tiers-more"><span class="stage-num">10</span><svg class="stage-ic" aria-hidden="true"><use href="#i-layers" class="rough"/></svg><span class="stage-name">Front End, Back End, Database — the Calculator Story</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
+
+  <p class="lede">A tiny calculator app shows why the three tiers exist and where each belongs.</p>
+  <ol class="flow flow--h flow--sm" data-flow="User types a = 3, b = 4@user &gt; *Front end shows the form@laptop &gt; Back end computes 3 + 4@brain &gt; ^Database records who asked, when@db &gt; Front end shows 7@check"></ol>
+  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Tier</th><th scope="col">Job</th><th scope="col">Who can reach it</th><th scope="col">UHG placement</th></tr></thead><tbody>
+    <tr><th scope="row">Front end</th><td>Takes input, shows output — “has no brain”</td><td>Users (internet)</td><td>uhg-fe-vnet · public entry point</td></tr>
+    <tr><th scope="row">Back end</th><td>Calculations and business logic</td><td>Only the front end, on a private IP/DNS name and port</td><td>uhg-be-vnet · no public IP</td></tr>
+    <tr><th scope="row">Database</th><td>Records every request (“Bharath asked 3 + 4 at 9:07”)</td><td>Only the back end</td><td>its own subnet or VNet · no public IP</td></tr>
+  </tbody></table></div>
+  <div class="collapse" id="tiers-more"><div><div class="more-grid six">
+    <div class="more why"><h4>WHY</h4><p>Each tier has a different exposure. Only the front end needs the internet; exposing the others just adds attack surface.</p></div>
+    <div class="more what"><h4>WHAT</h4><p>A three-tier architecture: presentation, application (logic) and data tiers.</p></div>
+    <div class="more how"><h4>HOW</h4><p>The front-end code calls the back end at e.g. <code>http://10.1.0.4:8080</code> (or a private DNS name); the back end connects to the database on its port.</p></div>
+    <div class="more real"><h4>REAL WORLD</h4><p>Often all tiers sit in one VNet with separate subnets; separate VNets are used when teams, subscriptions or compliance boundaries differ — then peering connects them.</p></div>
+    <div class="more lab"><h4>HANDS-ON</h4><p>Draw your app's three tiers and mark which talks to which, on which port.</p></div>
+    <div class="more iv"><h4>INTERVIEW</h4><p class="q">Explain a three-tier architecture and how you'd network it in Azure.</p><p>Front end (public, behind a load balancer/gateway), back end (private), database (private, ideally PaaS with a private endpoint). Separate subnets or VNets per tier, peering where VNets differ, and NSGs allowing only front→back→data on the needed ports.</p></div>
+  </div></div></div>
+</article>
+<div class="connector" aria-hidden="true"></div>
+
+<article class="stage reveal " id="guard" data-slide data-phase="tiers" data-nav="NSGs on Peered VNets">
+  <span class="stage-tag">TIERS</span>
+  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="guard-more"><span class="stage-num">11</span><svg class="stage-ic" aria-hidden="true"><use href="#i-shield" class="rough"/></svg><span class="stage-name">Peering Opens Everything — NSGs Narrow It</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
+
+  <p class="lede">After peering, <b>every subnet</b> of one VNet can reach <b>every subnet</b> of the other, on any port — because the NSG service tag <code>VirtualNetwork</code> includes the peered address space, so the default <code>AllowVnetInBound</code> lets it all in.</p>
+  <div class="vs-grid">
+    <div class="vs-col"><h4 class="red">Too open</h4><p>A dev subnet in the front-end VNet can reach the production back end — just because the VNets are peered.</p></div>
+    <div class="vs-col"><h4 class="green">Least privilege</h4><p>On the back-end subnet NSG: allow only the front-end subnet (or VM) on the app port; deny the rest of <code>VirtualNetwork</code>.</p></div>
+  </div>
+  <p class="sticky warn wide">Peering is the bridge. NSGs are the guards on it. Next chapter: NSGs at subnet and VM level on peered networks.</p>
+  <div class="collapse" id="guard-more"><div><div class="more-grid six">
+    <div class="more why"><h4>WHY</h4><p>Connectivity and permission are different things; peering gives connectivity only.</p></div>
+    <div class="more what"><h4>WHAT</h4><p>The same NSG rules as Day 3, now with sources from the peered VNet's range.</p></div>
+    <div class="more how"><h4>HOW</h4><p>Allow source 10.0.0.0/24 → destination port 8080 at priority 100; deny source VirtualNetwork at 200.</p></div>
+    <div class="more real"><h4>REAL WORLD</h4><p>To keep one direction closed you can untick access on one peering link — but fine-grained control is normally done with NSGs.</p></div>
+    <div class="more lab"><h4>HANDS-ON</h4><p>Optional extension in the Day 4 lab.</p></div>
+    <div class="more iv"><h4>INTERVIEW</h4><p class="q">Does the VirtualNetwork service tag include peered VNets?</p><p>Yes — it covers the VNet's address space plus connected spaces such as peered VNets and on-premises ranges, which is why AllowVnetInBound permits peered traffic.</p></div>
+  </div></div></div>
+</article>
+<div class="connector" aria-hidden="true"></div>
+
+<!-- PART 4 -->
+<div class="stage-divider reveal" id="part4" data-phase="scale" data-nav="Part 4 · At Scale" data-slide><span class="sd-num">PART 4</span><span class="sd-name">When One Peering Isn't Enough</span><span class="sd-sec">Non-transitive peering, full mesh and hub-and-spoke</span></div>
+
+<article class="stage reveal " id="transitive" data-slide data-phase="scale" data-nav="Non-transitive">
+  <span class="stage-tag">SCALE</span>
+  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="transitive-more"><span class="stage-num">12</span><svg class="stage-ic" aria-hidden="true"><use href="#i-alert" class="rough"/></svg><span class="stage-name">Peering Is One-to-One and Not Transitive</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
+
+  <p class="lede">Add a database VNet <b>C</b> and peer it with the back end <b>B</b>. The front end <b>A</b> is already peered with B. Can A reach C? <b class="red">No.</b> A friend of a friend is not your friend: every pair that must talk needs its own peering.</p>
+  <div class="cidr-calc" id="meshCalc">
+    <h4>Try it — how many peerings?</h4>
+    <div class="cidr-row"><label>Workload VNets: <input id="meshN" type="range" min="2" max="10" value="4" style="width:12rem"> <b id="meshNv">4</b></label></div>
+    <div class="mesh-grid"><div><p class="col-title">Full mesh</p><div id="meshSvg"></div></div><div><p class="col-title">Hub-and-spoke</p><div id="hubSvg"></div></div></div>
+    <output class="cidr-out" id="meshOut"></output>
+  </div>
+  <div class="collapse" id="transitive-more"><div><div class="more-grid six">
+    <div class="more why"><h4>WHY</h4><p>Non-transitivity keeps each connection explicit and secure — but it multiplies connections.</p></div>
+    <div class="more what"><h4>WHAT</h4><p>A full mesh of n VNets needs n(n−1)/2 peerings: 3 → 3, 4 → 6, 10 → 45.</p></div>
+    <div class="more how"><h4>HOW</h4><p>Either peer every pair that must talk, or route through a hub (next card).</p></div>
+    <div class="more real"><h4>REAL WORLD</h4><p>Large enterprises with dozens of VNets can't manage a mesh by hand — hence hub-and-spoke, Azure Virtual Network Manager or Virtual WAN.</p></div>
+    <div class="more lab"><h4>HANDS-ON</h4><p>Optional challenge in the Day 4 lab: add a third VNet and prove A can't reach C.</p></div>
+    <div class="more iv"><h4>INTERVIEW</h4><p class="q">A is peered with B, B with C. Can A talk to C?</p><p>No — peering is non-transitive. Peer A and C directly, or send the traffic through a hub with a firewall/NVA (with forwarded traffic allowed and user-defined routes).</p></div>
+  </div></div></div>
+</article>
+<div class="connector" aria-hidden="true"></div>
+
+<article class="stage reveal " id="hubspoke" data-slide data-phase="scale" data-nav="Hub-and-Spoke">
+  <span class="stage-tag">SCALE</span>
+  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="hubspoke-more"><span class="stage-num">13</span><svg class="stage-ic" aria-hidden="true"><use href="#i-hier" class="rough"/></svg><span class="stage-name">Hub-and-Spoke — the Landing Zone Preview</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
+
+  <div class="diagram-row">
+<svg class="drawing" viewBox="0 0 520 380" role="img" aria-label="Hub VNet in the centre peered with four spoke VNets">
+  <g class="sk rough">
+    <path d="M260 190 L 110 80"/><path d="M260 190 L 410 80"/><path d="M260 190 L 110 300"/><path d="M260 190 L 410 300"/>
+    <rect class="fy" x="175" y="140" width="170" height="100" rx="16"/>
+    <rect class="fb" x="40" y="40" width="140" height="70" rx="12"/><rect class="fb" x="340" y="40" width="140" height="70" rx="12"/>
+    <rect class="fb" x="40" y="270" width="140" height="70" rx="12"/><rect class="fw" x="340" y="270" width="140" height="70" rx="12"/>
+  </g>
+  <text x="260" y="178">HUB VNet</text><text x="260" y="202" class="s" style="font-size:14px">firewall · VPN/ER gateway</text><text x="260" y="222" class="s" style="font-size:14px">Bastion · DNS</text>
+  <text x="110" y="72" style="font-size:18px">Spoke: Frontend</text><text x="110" y="94" class="s" style="font-size:13px">10.1.0.0/16</text>
+  <text x="410" y="72" style="font-size:18px">Spoke: Backend</text><text x="410" y="94" class="s" style="font-size:13px">10.2.0.0/16</text>
+  <text x="110" y="302" style="font-size:18px">Spoke: Data</text><text x="110" y="324" class="s" style="font-size:13px">10.3.0.0/16</text>
+  <text x="410" y="302" style="font-size:18px">Spoke: Dev</text><text x="410" y="324" class="s" style="font-size:13px">10.4.0.0/16</text>
+  <text x="168" y="140" class="s" style="font-size:12px">peering</text>
+</svg>
+    <div>
+      <p class="lede">Put a <b>hub VNet</b> in the middle for shared services. Each workload VNet (<b>spoke</b>) peers only with the hub. A new spoke = <b>one</b> new peering.</p>
+      <ul class="check" style="font-size:1.2rem"><li>Hub: Azure Firewall / NVA, VPN or ExpressRoute gateway, Bastion, DNS</li><li>Spokes: one per app, team or environment</li><li>Central security and inspection</li></ul>
+      <p class="sticky warn" style="display:block;font-size:1.25rem">Spokes do <b>not</b> reach each other automatically — peering isn't transitive. Spoke-to-spoke traffic is routed through the hub firewall (user-defined routes + allow forwarded traffic), or connected with Azure Virtual Network Manager / Virtual WAN.</p>
+    </div>
+  </div>
+  <div class="collapse" id="hubspoke-more"><div><div class="more-grid six">
+    <div class="more why"><h4>WHY</h4><p>A full mesh doesn't scale and spreads security controls everywhere; a hub centralises them.</p></div>
+    <div class="more what"><h4>WHAT</h4><p>A topology: one hub VNet peered to many spoke VNets, with gateway transit so spokes share the hub's on-premises connection.</p></div>
+    <div class="more how"><h4>HOW</h4><p>Hub peering: allow gateway transit. Spoke peering: use remote gateways, allow forwarded traffic. Route tables in spokes send traffic to the hub firewall.</p></div>
+    <div class="more real"><h4>REAL WORLD</h4><p>This is the network core of an Azure <b>landing zone</b> — coming in a later chapter. <b>Azure Virtual WAN</b> is Microsoft's managed version of the same idea.</p></div>
+    <div class="more lab"><h4>HANDS-ON</h4><p>Use the calculator above: compare 10 VNets as a mesh (45) vs hub-and-spoke (10).</p></div>
+    <div class="more iv"><h4>INTERVIEW</h4><p class="q">What is hub-and-spoke, and can spokes talk to each other?</p><p>A hub VNet with shared services peered to workload spokes. Spokes can't reach each other through the hub by peering alone; you route spoke-to-spoke traffic via a firewall/NVA in the hub (UDRs + forwarded traffic), use AVNM connectivity, or Virtual WAN.</p></div>
+  </div></div></div>
+</article>
+<div class="connector" aria-hidden="true"></div>
+
+<!-- PART 5 -->
+<div class="stage-divider reveal" id="part5" data-phase="build" data-nav="Part 5 · Build" data-slide><span class="sd-num">PART 5</span><span class="sd-name">Build It Yourself</span><span class="sd-sec">The Day 4 architecture and its lab guide</span></div>
+
+<section class="board wide reveal" id="arch4" data-slide data-phase="build" data-nav="★ Architecture">
+  <p class="sec-kicker">Day 4 architecture</p>
+  <h2 class="sec-title">Frontend VNet + Backend VNet, <span class="scribble">peered</span></h2>
+  <p class="lede">Click (or Tab + Enter) any component to see <b>Why? What? How? Example? Interview?</b></p>
+  <div class="arch-grid">
+    <div class="arch-scroll">
+<svg class="drawing arch" viewBox="0 0 1000 640" role="group" aria-label="Day 4 architecture: a frontend VNet and a backend VNet joined by VNet peering. Each component is a button that shows its details.">
+  <g class="hot" data-hot="user4"><use href="#i-laptop" x="22" y="200" width="88" height="88"/><text x="66" y="308">User / admin</text><text x="66" y="330" class="s" style="font-size:14px">ssh · http</text></g>
+  <g class="hot" data-hot="rg4"><g class="sk"><rect x="150" y="24" width="835" height="596" rx="24" style="fill:rgba(255,216,77,.08)"/></g><text x="176" y="58" class="l">Resource group · UHG-RG · Canada Central</text></g>
+  <g class="hot" data-hot="fevnet"><g class="sk"><rect class="dash" x="180" y="80" width="350" height="420" rx="20" style="fill:rgba(29,78,216,.035)"/></g><text x="200" y="110" class="b l" style="font-size:18px">uhg-fe-vnet · 10.0.0.0/16</text><text x="200" y="132" class="s l" style="font-size:14px">Frontend</text></g>
+  <g class="hot" data-hot="bevnet"><g class="sk"><rect class="dash" x="610" y="80" width="350" height="420" rx="20" style="fill:rgba(29,78,216,.035)"/></g><text x="630" y="110" class="b l" style="font-size:18px">uhg-be-vnet · 10.1.0.0/16</text><text x="630" y="132" class="s l" style="font-size:14px">Backend</text></g>
+  <g class="hot" data-hot="fesub"><g class="sk"><rect class="fw" x="205" y="150" width="300" height="325" rx="14"/></g><text x="222" y="176" class="s l" style="font-size:14px">fe-subnet · 10.0.0.0/24</text></g>
+  <g class="hot" data-hot="besub"><g class="sk"><rect class="fw" x="635" y="150" width="300" height="325" rx="14"/></g><text x="652" y="176" class="s l" style="font-size:14px">be-subnet · 10.1.0.0/24</text></g>
+  <g class="hot" data-hot="fevm"><g class="sk"><rect class="fb" x="240" y="210" width="230" height="100" rx="14"/></g><use href="#i-server" x="252" y="224" width="48" height="48"/><text x="385" y="250" style="font-size:19px">UHG-FE-VM01</text><text x="385" y="276" class="s" style="font-size:14px">10.0.0.4</text></g>
+  <g class="hot" data-hot="pip4"><g class="sk"><rect class="fy" x="240" y="340" width="230" height="46" rx="10"/></g><text x="355" y="369" style="font-size:16px">Public IP — yes (e.g. 20.x.x.x)</text></g>
+  <g class="hot" data-hot="bevm"><g class="sk"><rect class="fr" x="670" y="210" width="230" height="100" rx="14"/></g><use href="#i-server" x="682" y="224" width="48" height="48"/><text x="815" y="250" style="font-size:19px">UHG-BE-VM01</text><text x="815" y="276" class="s" style="font-size:14px">10.1.0.4</text></g>
+  <g class="hot" data-hot="nopip4"><g class="sk"><rect class="fw" x="670" y="340" width="230" height="46" rx="10"/></g><text x="785" y="369" style="font-size:16px">Public IP — none</text></g>
+  <g class="hot" data-hot="peer"><g class="sk"><rect class="fy" x="520" y="232" width="100" height="56" rx="12"/></g><text x="570" y="256" style="font-size:16px">VNet</text><text x="570" y="276" style="font-size:16px">peering</text></g>
+  <g class="hot" data-hot="backbone"><g class="sk"><rect class="fb" x="300" y="530" width="560" height="62" rx="14"/></g><use href="#i-cloud" x="316" y="536" width="52" height="50"/><text x="600" y="568" class="b">Microsoft backbone network</text></g>
+  <g class="sk rough">
+    <path d="M112 240 C 170 250, 190 360, 236 362" marker-end="url(#ah)"/>
+    <path d="M472 260 L 516 260" marker-end="url(#ahb)" style="stroke:#1d4ed8"/><path d="M624 260 L 666 260" marker-end="url(#ahb)" style="stroke:#1d4ed8"/>
+    <path d="M570 290 L 570 526" stroke-dasharray="6 6" style="stroke:#1d4ed8"/>
+  </g>
+  <text x="570" y="210" class="s" style="font-size:13px">private IPs only</text>
+</svg></div>
+    <aside class="info-panel" aria-live="polite"><p class="hint">👆 Pick a component in the diagram above.</p><p class="mini">Follow the path: laptop → front-end public IP → UHG-FE-VM01 → <b>peering</b> → UHG-BE-VM01 at 10.1.0.4.</p></aside>
+  </div>
+
+</section>
+<div class="connector" aria-hidden="true"></div>
+
+<section class="stage stage--project wide reveal" id="labs" data-slide data-phase="build" data-nav="★ Lab Guide">
+  <span class="stamp proj-stamp">PRACTISE IT</span>
+  <h2 class="sec-title" style="margin-top:.4rem">Hands-on lab guide</h2>
+  <p class="lede">Build the architecture above step by step — Azure Portal and Azure CLI side by side, with a test before and after peering. About 15 minutes of clicks once you know the flow; budget 45.</p>
+  <div class="lab-links">
+    <a class="lab-link" href="Lab-Guides/Lab-Connect-Frontend-and-Backend-VNets-with-VNet-Peering.html"><span class="ll-day">DAY 04 LAB</span><b>Connect Frontend and Backend VNets with VNet Peering</b><span>Two VNets → two VMs → prove they can't talk → peer → prove they can → clean up</span><i>about 45 minutes</i></a>
+  </div>
+</section>
+<div class="connector" aria-hidden="true"></div>
+
+<section class="board wide reveal" id="interview" data-slide data-phase="build" data-nav="Interview Q&amp;A">
+  <div class="terms-tools">
+    <div><p class="sec-kicker">36 questions · click to reveal the answer</p><h2 class="sec-title" style="margin:0">Interview Questions</h2></div>
+    <button class="btn" type="button" id="btnTermsAll" aria-pressed="false">Open all answers</button>
+  </div>
+  <h3 class="qa-group">VNet peering basics</h3><div class="qa-list"><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa1"><span class="qn">1</span><span class="term-name">What is VNet peering?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa1"><div class="term-body"><p>A connection between two Azure virtual networks that lets resources in each communicate over private IP addresses, across the Microsoft backbone, without gateways, VPNs or public IPs.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa2"><span class="qn">2</span><span class="term-name">Why can&#x27;t two VMs in different VNets talk by default?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa2"><div class="term-body"><p>Each VNet only has routes for its own address space; traffic to other private ranges is dropped (next hop None). The VNets must be connected, typically by peering.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa3"><span class="qn">3</span><span class="term-name">Why must peered VNets have non-overlapping address spaces?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa3"><div class="term-body"><p>Overlapping ranges make routing ambiguous — the same IP would exist in both networks — so Azure refuses to peer them.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa4"><span class="qn">4</span><span class="term-name">Does peered traffic go over the internet?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa4"><div class="term-body"><p>No. It stays on Microsoft&#x27;s private backbone network, with low latency and high bandwidth.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa5"><span class="qn">5</span><span class="term-name">Regional vs global VNet peering?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa5"><div class="term-body"><p>Regional peers VNets in the same region; global peers VNets in different regions. Same mechanism, private backbone; global costs more per GB.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa6"><span class="qn">6</span><span class="term-name">Do you configure peering on both VNets?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa6"><div class="term-body"><p>A peering is two links, one on each VNet. The portal creates both from one form; with Azure CLI or Terraform you create both explicitly. Until both exist the status is Initiated.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa7"><span class="qn">7</span><span class="term-name">What are the peering status values?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa7"><div class="term-body"><p>Initiated (only one link), Connected (both links, working) and Disconnected (one side deleted — delete and recreate). Sync status should be Fully synchronized.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa8"><span class="qn">8</span><span class="term-name">After peering, do you need to add routes?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa8"><div class="term-body"><p>Not in Azure — system routes with next hop VNetPeering are added automatically. In AWS VPC peering you must add routes to each VPC&#x27;s route tables.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa9"><span class="qn">9</span><span class="term-name">What does “allow virtual network access” do?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa9"><div class="term-body"><p>It permits traffic from the remote VNet into the local VNet. Disabling it on one link blocks that direction.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa10"><span class="qn">10</span><span class="term-name">What does “allow forwarded traffic” do?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa10"><div class="term-body"><p>It accepts traffic that a firewall/NVA in the peered VNet forwarded, not just traffic that originated there. Needed in hub-and-spoke designs with a central firewall.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa11"><span class="qn">11</span><span class="term-name">What are gateway transit and use remote gateways?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa11"><div class="term-body"><p>Gateway transit (set on the hub) lets peered VNets use the hub&#x27;s VPN/ExpressRoute gateway or route server; use remote gateways (set on the spoke) makes the spoke use it.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa12"><span class="qn">12</span><span class="term-name">Can you peer VNets in different subscriptions or tenants?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa12"><div class="term-body"><p>Yes. Different subscriptions in one tenant: pick the subscription or use the resource ID. Different tenants: use the resource ID and have network permissions (e.g. Network Contributor) on both VNets.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa13"><span class="qn">13</span><span class="term-name">Is VNet peering free?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa13"><div class="term-body"><p>Creating it is free; data is charged per GB inbound and outbound on both sides, even within one region. Global peering costs more.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa14"><span class="qn">14</span><span class="term-name">VNet peering vs VNet-to-VNet VPN?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa14"><div class="term-body"><p>Peering: no gateway, lowest latency, highest bandwidth, per-GB charge. VPN: IPsec through gateways, bandwidth limited by gateway SKU, hourly gateway cost — used when encryption through a gateway is required or for on-premises style connectivity.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa15"><span class="qn">15</span><span class="term-name">Why not just give both VMs public IPs to connect them?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa15"><div class="term-body"><p>It exposes both to the internet and sends internal traffic over public addresses. Peering keeps it private and is the correct design.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa16"><span class="qn">16</span><span class="term-name">Can you change a peered VNet&#x27;s address space?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa16"><div class="term-body"><p>Yes — add or modify ranges, then sync the peering. Subnet prefixes can only be changed when the subnet has no resources.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa17"><span class="qn">17</span><span class="term-name">Can you move a VM to a different VNet?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa17"><div class="term-body"><p>No. Recreate it in the target VNet (for example from its disk). Within the same VNet a NIC can be moved to another subnet.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa18"><span class="qn">18</span><span class="term-name">Can Azure resources be renamed?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa18"><div class="term-body"><p>Almost never — VNets, VMs, peerings and most resources keep the name they&#x27;re created with. That&#x27;s why naming conventions matter.</p></div></div></article></div><h3 class="qa-group">Application tiers &amp; security</h3><div class="qa-list"><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa19"><span class="qn">19</span><span class="term-name">Explain a three-tier application.</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa19"><div class="term-body"><p>Front end (presentation, user-facing), back end (business logic) and database (data). Users reach only the front end; it calls the back end, which calls the database.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa20"><span class="qn">20</span><span class="term-name">How does the front end call a back end in a peered VNet?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa20"><div class="term-body"><p>By the back end&#x27;s private IP or private DNS name and port (e.g. http://10.1.0.4:8080), over the peering.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa21"><span class="qn">21</span><span class="term-name">After peering, which subnets can talk?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa21"><div class="term-body"><p>All subnets of both VNets, on any port, because the VirtualNetwork service tag includes peered ranges and AllowVnetInBound permits it. Restrict with NSGs.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa22"><span class="qn">22</span><span class="term-name">How would you stop a dev subnet reaching production after peering?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa22"><div class="term-body"><p>NSG rules on the production subnet: allow only the required source ranges and ports, then deny VirtualNetwork at a higher priority number.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa23"><span class="qn">23</span><span class="term-name">Does the VirtualNetwork service tag include peered VNets?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa23"><div class="term-body"><p>Yes — it covers the VNet&#x27;s own space plus peered VNets and connected on-premises ranges.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa24"><span class="qn">24</span><span class="term-name">How would you network a database tier?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa24"><div class="term-body"><p>No public IP, its own subnet or VNet, NSG allowing only the back end on the DB port, ideally a PaaS database reached through a private endpoint.</p></div></div></article></div><h3 class="qa-group">Scale &amp; hub-and-spoke</h3><div class="qa-list"><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa25"><span class="qn">25</span><span class="term-name">Is VNet peering transitive?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa25"><div class="term-body"><p>No. If A↔B and B↔C are peered, A cannot reach C. Peer A↔C directly or route through a hub with a firewall/NVA.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa26"><span class="qn">26</span><span class="term-name">How many peerings does a full mesh of n VNets need?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa26"><div class="term-body"><p>n(n−1)/2 — for example 4 VNets need 6, 10 VNets need 45.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa27"><span class="qn">27</span><span class="term-name">What is hub-and-spoke?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa27"><div class="term-body"><p>A central hub VNet holding shared services (firewall, VPN/ExpressRoute gateway, Bastion, DNS) peered to workload spoke VNets. Adding a spoke needs one peering.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa28"><span class="qn">28</span><span class="term-name">Can spokes communicate with each other through the hub automatically?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa28"><div class="term-body"><p>No. Peering isn&#x27;t transitive; spoke-to-spoke traffic must be routed via a firewall/NVA in the hub using UDRs and allow-forwarded-traffic, or connected with Azure Virtual Network Manager or Virtual WAN.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa29"><span class="qn">29</span><span class="term-name">Hub-and-spoke vs Azure Virtual WAN?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa29"><div class="term-body"><p>Hub-and-spoke is a design you build and operate yourself with VNets and peering; Virtual WAN is a Microsoft-managed hub service providing the same topology with built-in routing and connectivity.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa30"><span class="qn">30</span><span class="term-name">What is a landing zone?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa30"><div class="term-body"><p>A pre-built, governed Azure environment — typically hub-and-spoke networking plus identity, policy, security and management — that application workloads are deployed into.</p></div></div></article></div><h3 class="qa-group">Operations &amp; troubleshooting</h3><div class="qa-list"><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa31"><span class="qn">31</span><span class="term-name">How do you troubleshoot connectivity between VMs in peered VNets?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa31"><div class="term-body"><p>Check peering status (Connected, synced), effective routes (VNetPeering route present), NSG effective rules on both NICs/subnets, then test with ping, nc/telnet on the port, and Network Watcher connection troubleshoot / IP flow verify.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa32"><span class="qn">32</span><span class="term-name">How do you make a VM&#x27;s private IP static?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa32"><div class="term-body"><p>NIC → IP configurations → set allocation to Static (an address from the subnet).</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa33"><span class="qn">33</span><span class="term-name">You forgot a VM&#x27;s admin password. What do you do?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa33"><div class="term-body"><p>VM → Help → Reset password, enter the username and a new password; it uses the VM access extension.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa34"><span class="qn">34</span><span class="term-name">A VM was created with “no infrastructure redundancy”. Which zone is it in?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa34"><div class="term-body"><p>It is non-zonal — Azure places it and gives no zone guarantee. Pick a zone explicitly when zone placement matters.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa35"><span class="qn">35</span><span class="term-name">What makes a VM private at creation time?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa35"><div class="term-body"><p>Setting Public IP to None in the Networking tab; it then has only a private IP and is reachable only from connected networks.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa36"><span class="qn">36</span><span class="term-name">A VM size isn&#x27;t available. What are your options?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa36"><div class="term-body"><p>Pick another size or series (e.g. D-series v5/v6 or Bsv2), another region, or request a vCPU quota increase under Subscription → Usage + quotas.</p></div></div></article></div>
+</section>
+<div class="connector" aria-hidden="true"></div>
+</div>
+
+<section class="journey" id="journey" data-slide data-phase="build" data-nav="★ Recap">
+  <p class="sec-kicker">the whole chapter, end to end</p>
+  <h2 class="sec-title"><span class="scribble red">DAY 04 RECAP</span></h2>
+  <div class="board journey-board tape reveal">
+    <div class="journey-controls">
+      <button class="btn primary" type="button" id="btnPlay">▶ Play the story</button>
+      <button class="btn" type="button" id="btnReset">↺ Reset</button>
+    </div>
+    <p class="journey-caption" id="journeyCaption" aria-live="polite">Press play — from two isolated VNets to a hub-and-spoke network.</p>
+    <div class="journey-map" id="journeyMap"></div>
+  </div>
+  <div class="closing reveal">
+    <blockquote>“Two VNets are two islands. Peering builds the bridge over Microsoft's backbone — and NSGs decide who may cross it.”</blockquote>
+    <blockquote class="blue">“When the islands multiply, stop building bridges between every pair. Build a hub.”</blockquote>
+    <p class="sticky" style="font-size:clamp(1.5rem,3.2vw,2rem)">Practise it — networking only sticks when you break it and fix it yourself.</p>
+    <div><span class="next-box">NEXT → NSGs ON PEERED NETWORKS · NAT GATEWAY · LANDING ZONES <a href="Lab-Guides/Lab-Connect-Frontend-and-Backend-VNets-with-VNet-Peering.html">do the lab first ↗</a></span></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <p class="foot-main">Day 04 · Stage 1 Foundations · Azure + AWS DevSecOps | AI Engineering | AIOps | SRE</p>
+  <p class="keys">Shortcuts: <kbd>P</kbd> presentation mode · <kbd>J</kbd> play the story · <kbd>←</kbd>/<kbd>→</kbd> previous/next slide (in presentation) · <kbd>Esc</kbd> close / exit · <a href="Azure-VMs-Pricing-Ports-and-NSG.html">VMs &amp; NSG notes</a> · <a href="Lab-Guides/Lab-Connect-Frontend-and-Backend-VNets-with-VNet-Peering.html">Day 4 lab</a></p>
+</footer>
+
+<div class="present-bar" aria-label="Presentation controls" role="toolbar">
+  <button class="btn" type="button" data-pres="prev" aria-label="Previous slide">◀ Prev</button>
+  <button class="btn" type="button" data-pres="next" aria-label="Next slide">Next ▶</button>
+  <button class="btn primary" type="button" data-pres="journey">▶ Story</button>
+  <button class="btn warn" type="button" data-pres="exit">✕ Exit</button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var rnd = function (a, b) { return a + Math.random() * (b - a); };
+  var f = function (n) { return Math.round(n * 10) / 10; };
+  var esc = function (s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  var hasIcon = function (n) { return !!document.getElementById('i-' + n); };
+
+  /* ------------------------------------------------------------------
+     WHY? — the engineering problem each technology solves
+     [display name, short answer, the problem it solves]
+  ------------------------------------------------------------------ */
+  var WHY_LIST = [
+    ["Frontend VNet", "Where users arrive.", "The VNet holding the user-facing tier; it is the only part with a public entry point."],
+    ["Backend VNet", "Where the business logic lives.", "A separate VNet for the back-end tier — private, with no public IP."],
+    ["Address Space", "Every network needs its own range.", "Peered VNets must not overlap: 10.0.0.0/16 and 10.1.0.0/16 can be peered; two 10.0.0.0/16 VNets cannot."],
+    ["No Route", "Separate VNets are islands.", "Without peering there is no route between them, so packets to the other VNet are dropped."],
+    ["VNet Peering", "Connect two VNets privately.", "A link that lets resources in two VNets talk over private IPs across the Microsoft backbone — no gateway, no internet."],
+    ["Microsoft Backbone", "Traffic never touches the internet.", "Peered traffic travels on Microsoft's private global network — low latency, high bandwidth."],
+    ["Effective Routes", "Proof that Azure knows the way.", "After peering, each NIC gets a system route to the peer's address space with next hop VNetPeering."],
+    ["Three Tiers", "Front end, back end, database.", "Users touch only the front end; it calls the back end, which calls the database — each tier more private than the last."],
+    ["NSG", "Peering opens the door; NSGs decide who walks in.", "Peering allows all subnets by default; NSG rules restrict which sources and ports are allowed."],
+    ["Non-transitive", "A friend of a friend is not a friend.", "A↔B and B↔C does not give A↔C. Every pair that must talk needs its own peering (or a routed hub)."],
+    ["Hub and Spoke", "One hub, many spokes.", "Spokes peer only with a central hub that holds shared services — far fewer peerings than a full mesh."],
+    ["Landing Zone", "A ready-made, governed Azure foundation.", "Hub-and-spoke networking, identity, policy and security set up once, before workloads land."],
+    ["Cleanup", "Nothing left billing.", "Delete the resource group — VNets, peerings, VMs, disks and IPs all go with it."]
+  ];
+  var WHY = {};
+  WHY_LIST.forEach(function (w) { WHY[w[0].toLowerCase()] = w; });
+  var whyFor = function (label) { return WHY[String(label).trim().toLowerCase()]; };
+
+  function whyButton(label) {
+    var w = whyFor(label);
+    return '<button type="button" class="why-btn" data-why="' + esc(w[0]) + '" aria-expanded="false" aria-label="Why ' + esc(w[0]) + '?">WHY?</button>';
+  }
+
+  /* ---------------- hand-drawn arrows ---------------- */
+  function arrowSvg(horizontal) {
+    var a = f(rnd(-6, 6)), b = f(rnd(-6, 6));
+    if (horizontal) {
+      return '<svg viewBox="0 0 48 30"><path d="M4 ' + f(15 + rnd(-2, 2)) + ' C 16 ' + f(15 + a) + ', 28 ' + f(15 + b) + ', 40 15"/>' +
+        '<path d="M32 ' + f(8 + rnd(-1, 1)) + ' L41 15 L32 ' + f(22 + rnd(-1, 1)) + '"/></svg>';
+    }
+    return '<svg viewBox="0 0 30 44"><path d="M' + f(15 + rnd(-2, 2)) + ' 4 C ' + f(15 + a) + ' 16, ' + f(15 + b) + ' 26, 15 37"/>' +
+      '<path d="M' + f(8 + rnd(-1, 1)) + ' 29 L15 38 L' + f(22 + rnd(-1, 1)) + ' 29"/></svg>';
+  }
+
+  /* ---------------- flows ---------------- */
+  var MARKS = { '*': ' hl', '!': ' red', '^': ' blue', '~': ' x' };
+  $$('.flow[data-flow]').forEach(function (el) {
+    var horizontal = el.classList.contains('flow--h');
+    var withWhy = el.hasAttribute('data-why');
+    var items = el.getAttribute('data-flow').split('>').map(function (s) { return s.trim(); }).filter(Boolean);
+    var html = '';
+    items.forEach(function (raw, i) {
+      var label = raw, cls = '', icon = '';
+      while (label && MARKS[label.charAt(0)]) { cls += MARKS[label.charAt(0)]; label = label.slice(1); }
+      var at = label.lastIndexOf('@');
+      if (at > 0) {
+        var name = label.slice(at + 1).trim();
+        label = label.slice(0, at).trim();
+        if (hasIcon(name)) icon = '<svg class="ic" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+      }
+      if (i > 0) html += '<li class="flow-arrow" aria-hidden="true" style="--i:' + (i * 2 - 1) + '">' + arrowSvg(horizontal) + '</li>';
+      var why = (withWhy && whyFor(label)) ? whyButton(label) : '';
+      html += '<li class="flow-node' + cls + '" style="--i:' + (i * 2) + '">' + icon + '<span>' + esc(label) + '</span>' + why + '</li>';
+    });
+    el.innerHTML = html;
+  });
+
+  /* ---------------- WHY buttons on chips ---------------- */
+  $$('.chips li').forEach(function (li) {
+    var t = li.textContent.trim();
+    if (whyFor(t)) li.insertAdjacentHTML('beforeend', whyButton(t));
+  });
+
+  /* ---------------- WHY popover ---------------- */
+  var pop = document.createElement('div');
+  pop.className = 'why-pop';
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-modal', 'false');
+  pop.hidden = true;
+  document.body.appendChild(pop);
+  var popBtn = null;
+
+  function closeWhy(returnFocus) {
+    if (pop.hidden) return;
+    pop.hidden = true;
+    if (popBtn) {
+      popBtn.setAttribute('aria-expanded', 'false');
+      if (returnFocus) popBtn.focus();
+    }
+    popBtn = null;
+  }
+  function openWhy(btn) {
+    var w = whyFor(btn.getAttribute('data-why'));
+    if (!w) return;
+    if (popBtn === btn) { closeWhy(false); return; }
+    closeWhy(false);
+    pop.innerHTML = '<h4>Why ' + esc(w[0]) + '?</h4><p class="why-short">' + esc(w[1]) + '</p><p>' + esc(w[2]) + '</p>' +
+      '<button type="button" class="why-close" aria-label="Close">×</button>';
+    pop.setAttribute('aria-label', 'Why ' + w[0]);
+    pop.hidden = false;
+    popBtn = btn;
+    btn.setAttribute('aria-expanded', 'true');
+    var r = btn.getBoundingClientRect();
+    var vw = document.documentElement.clientWidth;
+    var pw = pop.offsetWidth, ph = pop.offsetHeight;
+    var left = r.left + r.width / 2 - pw / 2;
+    left = Math.max(10, Math.min(left, vw - pw - 10));
+    var top = r.bottom + 10;
+    if (top + ph > window.innerHeight - 10 && r.top - ph - 10 > 70) top = r.top - ph - 10;
+    pop.style.left = (left + window.scrollX) + 'px';
+    pop.style.top = (top + window.scrollY) + 'px';
+  }
+  document.addEventListener('click', function (e) {
+    var wb = e.target.closest('.why-btn');
+    if (wb) { e.preventDefault(); openWhy(wb); return; }
+    if (e.target.closest('.why-close')) { closeWhy(true); return; }
+    if (!e.target.closest('.why-pop')) closeWhy(false);
+  });
+  window.addEventListener('resize', function () { closeWhy(false); });
+
+  /* ---------------- expand / collapse ---------------- */
+  function setOpen(card, open) {
+    var btn = $('.stage-head, .term-head', card);
+    if (!btn) return;
+    card.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', String(open));
+    var panel = document.getElementById(btn.getAttribute('aria-controls'));
+    if (panel) {
+      if (open) {
+        panel.removeAttribute('inert');
+        $$('.flow', panel).forEach(function (fl) { fl.classList.add('in'); });
+      } else {
+        panel.setAttribute('inert', '');
+      }
+    }
+  }
+  $$('.stage-head, .term-head').forEach(function (btn) {
+    var card = btn.closest('.stage, .term');
+    var panel = document.getElementById(btn.getAttribute('aria-controls'));
+    if (panel) panel.setAttribute('inert', '');
+    btn.addEventListener('click', function () { setOpen(card, !card.classList.contains('open')); });
+  });
+  function bindToggleAll(btnId, selector, labels) {
+    var b = document.getElementById(btnId);
+    if (!b) return;
+    b.addEventListener('click', function () {
+      var on = b.getAttribute('aria-pressed') !== 'true';
+      $$(selector).forEach(function (c) { setOpen(c, on); });
+      b.setAttribute('aria-pressed', String(on));
+      b.textContent = on ? labels[1] : labels[0];
+    });
+  }
+  bindToggleAll('btnExpandAll', '.stage', ['⇕ Expand all concepts', '⇕ Collapse all concepts']);
+  bindToggleAll('btnTermsAll', '.term', ['Open all answers', 'Close all answers']);
+
+  /* ---------------- alternate stage sides ---------------- */
+  $$('#roadmapList > .stage:not(.wide)').forEach(function (s, i) { s.classList.add(i % 2 ? 'side-r' : 'side-l'); });
+
+  /* ---------------- connectors between stages ---------------- */
+  var wideMQ = window.matchMedia('(min-width: 900px)');
+  function sidePos(el) {
+    if (!el || !wideMQ.matches || document.body.classList.contains('present')) return 0.5;
+    if (el.classList.contains('side-l')) return 0.3;
+    if (el.classList.contains('side-r')) return 0.7;
+    return 0.5;
+  }
+  function drawConnectors() {
+    $$('.connector').forEach(function (c, idx) {
+      var w = c.clientWidth, h = c.clientHeight || 78;
+      if (!w) return;
+      var sx = w * sidePos(c.previousElementSibling), ex = w * sidePos(c.nextElementSibling);
+      if (sx === ex) { sx += (idx % 2 ? -14 : 14); }
+      var wob = rnd(-40, 40) + (ex - sx) * 0.15;
+      var ey = h - 6;
+      var c2x = ex - wob * 0.4, c2y = h * 0.3;
+      var d = 'M' + f(sx) + ' 4 C ' + f(sx + wob) + ' ' + f(h * 0.62) + ', ' + f(c2x) + ' ' + f(c2y) + ', ' + f(ex) + ' ' + f(ey);
+      var ang = Math.atan2(ey - c2y, ex - c2x);
+      var L = 13, spread = 0.5;
+      var h1x = ex - L * Math.cos(ang - spread), h1y = ey - L * Math.sin(ang - spread);
+      var h2x = ex - L * Math.cos(ang + spread), h2y = ey - L * Math.sin(ang + spread);
+      c.innerHTML = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">' +
+        '<path class="c-line" pathLength="100" d="' + d + '"/>' +
+        '<path class="c-head" d="M' + f(h1x) + ' ' + f(h1y) + ' L' + f(ex) + ' ' + f(ey) + ' L' + f(h2x) + ' ' + f(h2y) + '"/></svg>';
+    });
+  }
+
+  /* ---------------- reveal on scroll ---------------- */
+  var revealEls = $$('.reveal, .flow, .dash, .connector, .final-lines, .strike');
+  if ('IntersectionObserver' in window && !reduceMotion) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, { threshold: 0.1, rootMargin: '0px 0px -5% 0px' });
+    revealEls.forEach(function (el) { io.observe(el); });
+  } else {
+    revealEls.forEach(function (el) { el.classList.add('in'); });
+  }
+
+  /* ---------------- side nav + phase progress ---------------- */
+  var navTargets = $$('[data-nav]');
+  var navList = document.getElementById('sidenavList');
+  navList.innerHTML = navTargets.map(function (t) {
+    return '<li><a href="#' + t.id + '" data-target="' + t.id + '"><span class="dot" aria-hidden="true"></span>' + esc(t.getAttribute('data-nav')) + '</a></li>';
+  }).join('');
+  var navLinks = $$('a', navList);
+  var phaseOrder = ['problem', 'peering', 'tiers', 'scale', 'build'];
+  var phaseBtns = $$('.phase');
+
+  function setActive(target) {
+    navLinks.forEach(function (a) {
+      var on = a.getAttribute('data-target') === target.id;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    });
+    var ph = target.getAttribute('data-phase');
+    var idx = ph ? phaseOrder.indexOf(ph) : -1;
+    phaseBtns.forEach(function (b) {
+      var i = phaseOrder.indexOf(b.getAttribute('data-goto'));
+      b.classList.toggle('active', i === idx);
+      b.classList.toggle('done', idx > -1 && i < idx);
+    });
+  }
+  if ('IntersectionObserver' in window) {
+    var spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { if (en.isIntersecting) setActive(en.target); });
+    }, { rootMargin: '-38% 0px -56% 0px' });
+    navTargets.forEach(function (t) { spy.observe(t); });
+  }
+  phaseBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var first = $('[data-phase="' + b.getAttribute('data-goto') + '"]');
+      if (first) first.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    });
+  });
+
+  var bar = document.getElementById('scrollbar');
+  var ticking = false;
+  window.addEventListener('scroll', function () {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () {
+      var max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, window.scrollY / max) : 0) + ')';
+      ticking = false;
+    });
+  }, { passive: true });
+
+  /* ---------------- THE JOURNEY map ---------------- */
+  var JOURNEY = [
+    ["Day 3|recap", "net", "One VNet, two subnets — they talk by default."],
+    ["Separate|VNets", "hier", "Front end and back end move to their own VNets."],
+    ["No route", "alert", "Ping 10.1.0.4 → 100% packet loss."],
+    ["Non-overlapping|ranges", "dots", "10.0.0.0/16 and 10.1.0.0/16."],
+    ["VNet|peering", "loop", "One link, both directions, private IPs."],
+    ["Four|switches", "gear", "Access on; forwarded and gateway options as needed."],
+    ["Connected|+ routes", "sign", "Next hop VNetPeering appears automatically."],
+    ["Ping works", "check", "0% packet loss over the Microsoft backbone."],
+    ["Three tiers", "layers", "Front end → back end → database."],
+    ["NSGs still|matter", "shield", "Peering opens all subnets; NSGs narrow it."],
+    ["Non-|transitive", "alert", "A↔B and B↔C ≠ A↔C."],
+    ["Full mesh|explodes", "dots", "n(n−1)/2 peerings."],
+    ["Hub and|spoke", "hier", "One hub, one peering per spoke."]
+  ];
+  var map = document.getElementById('journeyMap');
+  var caption = document.getElementById('journeyCaption');
+  var jPath = null, jLen = 0, jStops = [], jW = 0, jRaf = 0, jPlaying = false, jPacket = null;
+
+  function buildJourney(force) {
+    var W = map.clientWidth;
+    if (!W || (W === jW && !force)) return;
+    jW = W;
+    var cols = W < 520 ? 2 : (W < 820 ? 3 : 4);
+    var colW = W / cols;
+    var bw = Math.min(colW - 26, 220);
+    var bh = W < 520 ? 96 : 106;
+    var gapY = W < 520 ? 52 : 64;
+    var rowH = bh + gapY;
+    var fs = W < 520 ? 15 : (W < 820 ? 17 : 19);
+    var n = JOURNEY.length, rows = Math.ceil(n / cols);
+    var H = rows * rowH - gapY + 34;
+    var pts = JOURNEY.map(function (_, i) {
+      var r = Math.floor(i / cols), c = i % cols;
+      if (r % 2) c = cols - 1 - c;
+      return { x: colW * c + colW / 2, y: 18 + r * rowH + bh / 2 };
+    });
+    var d = 'M' + f(pts[0].x) + ' ' + f(pts[0].y);
+    for (var i = 1; i < n; i++) {
+      var p = pts[i - 1], q = pts[i];
+      if (Math.abs(p.y - q.y) < 1) {
+        d += ' Q ' + f((p.x + q.x) / 2) + ' ' + f(p.y + rnd(-16, 16)) + ' ' + f(q.x) + ' ' + f(q.y);
+      } else {
+        d += ' C ' + f(p.x + rnd(-24, 24)) + ' ' + f(p.y + rowH * 0.45) + ', ' + f(q.x + rnd(-24, 24)) + ' ' + f(q.y - rowH * 0.45) + ', ' + f(q.x) + ' ' + f(q.y);
+      }
+    }
+    var nodes = JOURNEY.map(function (j, i) {
+      var lines = j[0].split('|');
+      var x = pts[i].x - bw / 2, y = pts[i].y - bh / 2;
+      var ty = lines.length > 1 ? bh - 34 : bh - 22;
+      var txt = lines.map(function (ln, k) {
+        return '<text x="' + f(bw / 2) + '" y="' + f(ty + k * (fs + 1)) + '" font-size="' + fs + '">' + esc(ln) + '</text>';
+      }).join('');
+      var rx = 12 + (i % 3) * 4;
+      return '<g class="j-node' + (i === n - 1 ? ' final' : '') + '" transform="translate(' + f(x) + ' ' + f(y) + ')">' +
+        '<g class="j-inner">' +
+        '<rect class="j-box rough" x="0" y="0" width="' + f(bw) + '" height="' + bh + '" rx="' + rx + '"/>' +
+        '<use class="j-ic" href="#i-' + j[1] + '" x="' + f(bw / 2 - 19) + '" y="9" width="38" height="38"/>' +
+        txt +
+        '<g class="j-num"><circle cx="2" cy="2" r="13"/><text x="2" y="6.5">' + (i + 1) + '</text></g>' +
+        '</g></g>';
+    }).join('');
+    map.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="The journey: ' +
+      esc(JOURNEY.map(function (j) { return j[0].replace('|', ' '); }).join(', then ')) + '.">' +
+      '<path class="j-track" d="' + d + '"/>' +
+      '<path class="j-prog" d="' + d + '"/>' +
+      nodes +
+      '<circle class="j-packet" r="9" cx="' + f(pts[0].x) + '" cy="' + f(pts[0].y) + '" visibility="hidden"/>' +
+      '</svg>';
+    jPath = $('.j-prog', map);
+    jPacket = $('.j-packet', map);
+    jLen = jPath.getTotalLength();
+    jPath.style.strokeDasharray = jLen + ' ' + jLen;
+    jPath.style.strokeDashoffset = String(jLen);
+    // where each node sits along the path
+    var samples = [], step = 4;
+    for (var s = 0; s <= jLen; s += step) { var pt = jPath.getPointAtLength(s); samples.push([s, pt.x, pt.y]); }
+    jStops = pts.map(function (p) {
+      var best = 0, bd = Infinity;
+      samples.forEach(function (sm) { var dd = (sm[1] - p.x) * (sm[1] - p.x) + (sm[2] - p.y) * (sm[2] - p.y); if (dd < bd) { bd = dd; best = sm[0]; } });
+      return best;
+    });
+    jStops[0] = 0;
+  }
+
+  function setCaption(i) {
+    if (i < 0) { caption.innerHTML = 'Press play — from two isolated VNets to a hub-and-spoke network.'; return; }
+    var j = JOURNEY[i];
+    caption.innerHTML = '<span class="step">Step ' + (i + 1) + ' / ' + JOURNEY.length + '</span> — ' + esc(j[0].replace('|', ' ')) + ': ' + esc(j[2]);
+  }
+
+  function resetJourney() {
+    cancelAnimationFrame(jRaf);
+    jPlaying = false;
+    if (!jPath) return;
+    jPath.style.strokeDashoffset = String(jLen);
+    jPacket.setAttribute('visibility', 'hidden');
+    $$('.j-node', map).forEach(function (nd) { nd.classList.remove('lit'); });
+    setCaption(-1);
+  }
+
+  function playJourney() {
+    if (!jPath) buildJourney(true);
+    if (!jPath) return;
+    resetJourney();
+    jPlaying = true;
+    var nodes = $$('.j-node', map);
+    var dur = reduceMotion ? 0 : 15000;
+    var t0 = performance.now(), last = -1;
+    jPacket.setAttribute('visibility', reduceMotion ? 'hidden' : 'visible');
+    function frame(now) {
+      var t = dur ? Math.min(1, (now - t0) / dur) : 1;
+      var L = jLen * t;
+      jPath.style.strokeDashoffset = String(jLen - L);
+      var p = jPath.getPointAtLength(L);
+      jPacket.setAttribute('cx', p.x);
+      jPacket.setAttribute('cy', p.y);
+      var cur = -1;
+      for (var k = 0; k < jStops.length; k++) { if (L >= jStops[k] - 2) { cur = k; if (!nodes[k].classList.contains('lit')) nodes[k].classList.add('lit'); } }
+      if (cur !== last) { setCaption(cur); last = cur; }
+      if (t < 1) { jRaf = requestAnimationFrame(frame); }
+      else {
+        jPlaying = false;
+        jPacket.setAttribute('visibility', 'hidden');
+        caption.innerHTML = '<span class="step">Done.</span> Islands → bridge → guards → <span class="hl">a hub</span>.';
+      }
+    }
+    jRaf = requestAnimationFrame(frame);
+  }
+
+  function showFullJourney() {
+    var sec = document.getElementById('journey');
+    sec.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    setTimeout(playJourney, reduceMotion ? 0 : 750);
+  }
+
+  document.getElementById('btnPlay').addEventListener('click', playJourney);
+  document.getElementById('btnReset').addEventListener('click', resetJourney);
+  document.getElementById('btnJourney').addEventListener('click', showFullJourney);
+
+  /* ---------------- presentation mode ---------------- */
+  var presentBtn = document.getElementById('btnPresent');
+  function isPresent() { return document.body.classList.contains('present'); }
+  function setPresent(on) {
+    document.body.classList.toggle('present', on);
+    document.documentElement.classList.toggle('present-root', on);
+    presentBtn.setAttribute('aria-pressed', String(on));
+    closeWhy(false);
+    var de = document.documentElement;
+    try {
+      if (on && de.requestFullscreen && !document.fullscreenElement) {
+        var pr = de.requestFullscreen();
+        if (pr && pr.catch) pr.catch(function () {});
+      } else if (!on && document.fullscreenElement && document.exitFullscreen) {
+        var px = document.exitFullscreen();
+        if (px && px.catch) px.catch(function () {});
+      }
+    } catch (err) { /* fullscreen not available — presentation mode still works */ }
+    setTimeout(relayout, 380);
+  }
+  presentBtn.addEventListener('click', function () { setPresent(!isPresent()); });
+  document.addEventListener('fullscreenchange', function () {
+    if (!document.fullscreenElement && isPresent()) setPresent(false);
+  });
+
+  function gotoSlide(dir) {
+    var slides = $$('[data-slide]');
+    var offset = 90, y = window.scrollY;
+    var tops = slides.map(function (s) { return s.getBoundingClientRect().top + window.scrollY - offset; });
+    var target;
+    if (dir > 0) { for (var i = 0; i < tops.length; i++) { if (tops[i] > y + 8) { target = tops[i]; break; } } }
+    else { for (var k = tops.length - 1; k >= 0; k--) { if (tops[k] < y - 8) { target = tops[k]; break; } } }
+    if (target !== undefined) window.scrollTo({ top: Math.max(0, target), behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
+  $$('[data-pres]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var a = b.getAttribute('data-pres');
+      if (a === 'prev') gotoSlide(-1);
+      else if (a === 'next') gotoSlide(1);
+      else if (a === 'journey') showFullJourney();
+      else if (a === 'exit') setPresent(false);
+    });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var tag = (e.target && e.target.tagName) || '';
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (e.target && e.target.isContentEditable)) return;
+    var k = e.key;
+    if (k === 'Escape') {
+      if (!pop.hidden) { closeWhy(true); return; }
+      if (isPresent()) setPresent(false);
+      return;
+    }
+    if (k === 'p' || k === 'P') { setPresent(!isPresent()); return; }
+    if (k === 'j' || k === 'J') { showFullJourney(); return; }
+    if (!isPresent()) return;
+    if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown') { e.preventDefault(); gotoSlide(1); }
+    else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp') { e.preventDefault(); gotoSlide(-1); }
+  });
+
+  
+  /* ================= DAY 2 & 3 additions ================= */
+
+  /* naming-convention builder */
+  var NM = {
+    loc: { US: 'United States', IN: 'India', UK: 'United Kingdom', SG: 'Singapore', CA: 'Canada' },
+    type: { WEB: 'web server', SQL: 'SQL database server', APP: 'application server', NOT: 'notification server', INF: 'infrastructure server' },
+    env: { PR: 'production', DV: 'development', QA: 'QA / testing', ST: 'staging', GN: 'general' },
+    dept: { PEA: 'pediatrics', ORT: 'orthopedics', DEN: 'dental', INS: 'insurance' }
+  };
+  var nmIds = ['nmLoc', 'nmType', 'nmEnv', 'nmDept', 'nmNum'];
+  function buildName() {
+    var el = {};
+    nmIds.forEach(function (id) { el[id] = document.getElementById(id); });
+    var out = document.getElementById('nmOut');
+    var n = parseInt(el.nmNum.value, 10);
+    if (!(n >= 1 && n <= 999)) { out.innerHTML = '<span class="red">Server number must be 1–999.</span>'; return; }
+    var num = ('00' + n).slice(-3);
+    var name = el.nmLoc.value + el.nmType.value + el.nmEnv.value + el.nmDept.value + num;
+    var critical = el.nmEnv.value === 'PR';
+    out.innerHTML = '<span class="nm-result">' + esc(name) + '</span><br>' +
+      esc(NM.loc[el.nmLoc.value]) + ' · ' + esc(NM.type[el.nmType.value]) + ' · ' + esc(NM.env[el.nmEnv.value]) +
+      ' · ' + esc(NM.dept[el.nmDept.value]) + ' department · server ' + num +
+      '<br>' + (critical ? '<b class="red">Production — an alert on this server means act now.</b>' : '<b class="green">Non-production — important, but not a 2 a.m. page.</b>');
+  }
+  if (document.getElementById('nmOut')) {
+    nmIds.forEach(function (id) {
+      var e = document.getElementById(id);
+      e.addEventListener('input', buildName);
+      e.addEventListener('change', buildName);
+    });
+    buildName();
+  }
+
+  /* NSG rule evaluator */
+  var simRows = document.getElementById('simRows');
+  function runSim() {
+    var src = document.getElementById('simSrc').value;
+    var port = document.getElementById('simPort').value;
+    var fix = document.getElementById('simFix').checked;
+    var rules = [
+      { p: fix ? 199 : 201, n: 'Allow-Bharath-SSH', s: '203.0.113.10', port: '22', a: 'Allow' },
+      { p: 200, n: 'Deny-All-SSH', s: 'Any', port: '22', a: 'Deny' },
+      { p: 301, n: 'Allow-HTTP', s: 'Any', port: '80', a: 'Allow' },
+      { p: 65000, n: 'AllowVnetInBound', s: 'VirtualNetwork', port: 'Any', a: 'Allow', vnet: true },
+      { p: 65001, n: 'AllowAzureLoadBalancerInBound', s: 'AzureLoadBalancer', port: 'Any', a: 'Allow', vnet: true },
+      { p: 65500, n: 'DenyAllInBound', s: 'Any', port: 'Any', a: 'Deny' }
+    ].sort(function (a, b) { return a.p - b.p; });
+    var hit = -1;
+    rules.forEach(function (r, i) {
+      if (hit > -1 || r.vnet) return;
+      var srcOk = r.s === 'Any' || r.s === src;
+      var portOk = r.port === 'Any' || r.port === port;
+      if (srcOk && portOk) hit = i;
+    });
+    simRows.innerHTML = rules.map(function (r, i) {
+      var res = i < hit ? 'checked — no match' : (i === hit ? '<b>MATCH → stop</b>' : 'never checked');
+      if (r.vnet && i < hit) res = 'checked — source is not in the VNet';
+      var cls = i === hit ? 'hit' : (i > hit ? 'skip' : '');
+      return '<tr class="' + cls + '"><th scope="row">' + r.p + '</th><td>' + esc(r.n) + '</td><td>' + esc(r.s) + '</td><td>' + esc(r.port) +
+        '</td><td><b class="' + (r.a === 'Allow' ? 'green' : 'red') + '">' + r.a + '</b></td><td>' + res + '</td></tr>';
+    }).join('');
+    var w = rules[hit];
+    var who = src === '203.0.113.10' ? "Bharath's laptop" : "Suman's laptop";
+    document.getElementById('simOut').innerHTML = '<b>' + esc(who) + ' → port ' + esc(port) + ': ' +
+      (w.a === 'Allow' ? '<span class="green">ALLOWED</span>' : '<span class="red">DENIED</span>') + '</b> by <code>' + esc(w.n) + '</code> (priority ' + w.p + ').' +
+      (src === '203.0.113.10' && port === '22' && !fix ? ' The allow at 201 is never reached — tick “Fix it”.' : '');
+  }
+  if (simRows) {
+    ['simSrc', 'simPort', 'simFix'].forEach(function (id) { document.getElementById(id).addEventListener('change', runSim); });
+    runSim();
+  }
+
+  /* clickable architecture — Day 4 */
+  var HOT = {
+    "user4": ["User / admin laptop", "Someone must reach the application and manage the VMs.", "Your laptop on the internet.", "Reaches only the front-end VM's public IP; the back end is reached in a second hop.", "ssh devopsuser@<fe-public-ip>, then ssh devopsuser@10.1.0.4.", "Why can't the laptop SSH straight to 10.1.0.4?", "It's a private IP in another VNet with no public IP — not routable from the internet."],
+    "rg4": ["Resource group · UHG-RG", "Both tiers belong to one application and one lifecycle.", "A logical container for both VNets, both VMs and the peering.", "Created first; deleting it removes everything, including the peerings.", "UHG-RG in Canada Central.", "Can VNets in one RG be in different regions?", "Yes — the RG is logical. Peering them is then global peering."],
+    "fevnet": ["Frontend VNet · uhg-fe-vnet · 10.0.0.0/16", "The user-facing tier is kept in its own network.", "A VNet whose address space must not overlap the back end's.", "Created with one subnet, fe-subnet 10.0.0.0/24.", "Holds UHG-FE-VM01 at 10.0.0.4.", "Why 10.0.0.0/16 and 10.1.0.0/16?", "Peered VNets must have non-overlapping address spaces."],
+    "bevnet": ["Backend VNet · uhg-be-vnet · 10.1.0.0/16", "Business logic is isolated from the internet-facing tier.", "A second VNet with its own, non-overlapping range.", "Created with be-subnet 10.1.0.0/24.", "Holds UHG-BE-VM01 at 10.1.0.4.", "Can two VNets use the same range?", "Yes, if they never need to connect — but then they can't be peered."],
+    "fesub": ["fe-subnet · 10.0.0.0/24", "VMs need a subnet to get an IP.", "The first /24 of the front-end VNet.", "Azure reserves 5 addresses; the first VM gets .4.", "UHG-FE-VM01 → 10.0.0.4.", "Can you resize a subnet later?", "Only while no resources are using it."],
+    "besub": ["be-subnet · 10.1.0.0/24", "The back-end VMs need their own range.", "The first /24 of the back-end VNet.", "First VM gets 10.1.0.4.", "UHG-BE-VM01 → 10.1.0.4.", "After peering, which subnets of the BE VNet can FE reach?", "All of them by default — restrict with NSGs if needed."],
+    "fevm": ["UHG-FE-VM01 (front end)", "Users need an entry point.", "Ubuntu VM with a public IP and private IP 10.0.0.4.", "The only VM reachable from the internet; it calls the back end over the private network.", "The calculator's screen: takes 3 and 4, shows 7.", "Why put only the front end in public?", "Smallest attack surface: back end and database stay private."],
+    "bevm": ["UHG-BE-VM01 (back end)", "Calculations and logic shouldn't be exposed.", "Ubuntu VM with private IP 10.1.0.4 and no public IP.", "Reachable only after peering, from the front-end VNet.", "Computes 3 + 4 = 7 and records it in the database.", "How does the front end call the back end?", "By private IP (or private DNS name) and port, over the peering."],
+    "pip4": ["Public IP on the front end", "Users and admins must reach the front end.", "Standard static public IP on UHG-FE-VM01's NIC.", "Copy it from Overview; SSH to it.", "Hop 1 of the two-hop SSH.", "Does the back end need one?", "No — that is the point of the design."],
+    "nopip4": ["No public IP on the back end", "Nothing on the internet should reach the back end directly.", "Public IP: None in the Networking tab.", "The only path in is from a peered VNet (or a jump host / Bastion).", "From your laptop, 10.1.0.4 is unreachable.", "What makes a VM 'private' at creation?", "Setting Public IP to None — the only change needed."],
+    "peer": ["VNet peering", "Two separate VNets have no route between them.", "A pair of peering links (FE→BE and BE→FE) that join the address spaces.", "VNet → Peerings → + Add → pick the remote VNet → allow access both ways → Add.", "Status: Connected · Fully synchronized. Ping 10.1.0.4 now works.", "Is peering transitive?", "No. A↔B and B↔C does not connect A and C."],
+    "backbone": ["Microsoft backbone network", "Peered traffic must stay private and fast.", "Microsoft's private global network between its datacenters.", "Peering traffic rides it — never the public internet, no gateway in the path.", "Same-region and global peering both use it.", "Is peering traffic encrypted?", "It stays on Microsoft's private network, isolated per customer. Add TLS in the application (or VNet encryption) if data-in-transit encryption is required."]
+  };
+  function showHot(el) {
+    var key = el.getAttribute('data-hot');
+    var h = HOT[key];
+    var sec = el.closest('section');
+    var info = sec && $('.info-panel', sec);
+    if (!h || !info) return;
+    $$('.hot', sec).forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-hot') === key); });
+    info.innerHTML = '<h4>' + esc(h[0]) + '</h4><dl>' +
+      '<div><dt>Why?</dt><dd>' + esc(h[1]) + '</dd></div>' +
+      '<div><dt>What?</dt><dd>' + esc(h[2]) + '</dd></div>' +
+      '<div><dt>How?</dt><dd>' + esc(h[3]) + '</dd></div>' +
+      '<div><dt>Example?</dt><dd>' + esc(h[4]) + '</dd></div>' +
+      '<div><dt>Interview?</dt><dd><b>' + esc(h[5]) + '</b><br>' + esc(h[6]) + '</dd></div></dl>';
+    var r = info.getBoundingClientRect();
+    if (r.bottom > window.innerHeight) info.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+  }
+  $$('.hot').forEach(function (g) {
+    var h = HOT[g.getAttribute('data-hot')];
+    if (!h) return;
+    g.setAttribute('tabindex', '0');
+    g.setAttribute('role', 'button');
+    g.setAttribute('aria-label', h[0] + ': show why, what, how');
+    g.addEventListener('click', function (e) { e.stopPropagation(); showHot(g); });
+    g.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); showHot(g); }
+    });
+  });
+
+  /* mesh vs hub-and-spoke calculator */
+  var meshIn = document.getElementById('meshN');
+  function polar(cx, cy, r, i, n) { var a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
+  function drawMesh() {
+    var n = +meshIn.value, W = 300, H = 260, cx = 150, cy = 130, r = 100, i, j, p, q, s = '';
+    var pts = []; for (i = 0; i < n; i++) pts.push(polar(cx, cy, r, i, n));
+    for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) { p = pts[i]; q = pts[j]; s += '<line x1="' + f(p[0]) + '" y1="' + f(p[1]) + '" x2="' + f(q[0]) + '" y2="' + f(q[1]) + '"/>'; }
+    var nodes = pts.map(function (p, k) { return '<circle cx="' + f(p[0]) + '" cy="' + f(p[1]) + '" r="13"/><text x="' + f(p[0]) + '" y="' + f(p[1] + 5) + '">' + String.fromCharCode(65 + k) + '</text>'; }).join('');
+    document.getElementById('meshSvg').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="mesh-svg" role="img" aria-label="Full mesh of ' + n + ' VNets"><g class="ml">' + s + '</g><g class="mn">' + nodes + '</g></svg>';
+    var hs = '', hp = [cx, cy];
+    var spk = []; for (i = 0; i < n; i++) spk.push(polar(cx, cy, r, i, n));
+    spk.forEach(function (p) { hs += '<line x1="' + f(hp[0]) + '" y1="' + f(hp[1]) + '" x2="' + f(p[0]) + '" y2="' + f(p[1]) + '"/>'; });
+    var hn = spk.map(function (p, k) { return '<circle cx="' + f(p[0]) + '" cy="' + f(p[1]) + '" r="13"/><text x="' + f(p[0]) + '" y="' + f(p[1] + 5) + '">' + String.fromCharCode(65 + k) + '</text>'; }).join('') +
+      '<circle class="hub" cx="' + cx + '" cy="' + cy + '" r="22"/><text x="' + cx + '" y="' + (cy + 5) + '">HUB</text>';
+    document.getElementById('hubSvg').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="mesh-svg" role="img" aria-label="Hub and spoke with ' + n + ' spokes"><g class="ml">' + hs + '</g><g class="mn">' + hn + '</g></svg>';
+    document.getElementById('meshOut').innerHTML = '<b>' + n + '</b> workload VNets → full mesh needs <b class="red">' + (n * (n - 1) / 2) + '</b> peerings · hub-and-spoke needs <b class="green">' + n + '</b> (one per spoke) plus one hub VNet.';
+    document.getElementById('meshNv').textContent = n;
+  }
+  if (meshIn) { meshIn.addEventListener('input', drawMesh); drawMesh(); }
+
+
+  /* copy buttons */
+  $$('.copy-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var txt = b.closest('.code').querySelector('code').textContent;
+      var done = function (ok) {
+        b.textContent = ok ? 'copied ✓' : 'select & copy';
+        setTimeout(function () { b.textContent = 'copy'; }, 1600);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () { done(true); }, function () { done(false); });
+      } else { done(false); }
+    });
+  });
+
+  /* ---------------- layout on load / resize ---------------- */
+  function relayout() {
+    drawConnectors();
+    var wasPlaying = jPlaying;
+    buildJourney(true);
+    if (wasPlaying) playJourney();
+  }
+  var rT = 0, lastW = window.innerWidth;
+  window.addEventListener('resize', function () {
+    if (window.innerWidth === lastW) return;
+    lastW = window.innerWidth;
+    clearTimeout(rT);
+    rT = setTimeout(relayout, 160);
+  });
+
+  drawConnectors();
+  buildJourney(true);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () { drawConnectors(); }).catch(function () {});
+  }
+})();
+</script>
+</body>
+</html>

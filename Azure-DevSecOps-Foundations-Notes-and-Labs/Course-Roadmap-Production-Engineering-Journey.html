@@ -1,0 +1,1840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VEDINC · Production Engineering Journey</title>
+<meta name="description" content="From DevOps to AI-Native DevSecOps Engineer — the complete batch roadmap: Cloud, AI, DevSecOps, Terraform, Docker, Kubernetes, GitOps, Observability, AIOps and SRE.">
+<script>document.documentElement.classList.add('js');</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#fbf9f3;
+  --paper-2:#f3efe3;
+  --grid:rgba(29,78,216,.065);
+  --ink:#1c1f26;
+  --ink-soft:#585e6b;
+  --blue:#1d4ed8;
+  --blue-soft:#e1e9ff;
+  --red:#d62828;
+  --red-soft:#fde4e1;
+  --yellow:#ffd84d;
+  --yellow-soft:#fff4bf;
+  --green:#22844d;
+  --white:#fffefb;
+  --hand:'Caveat','Segoe Print','Bradley Hand','Chalkboard SE',cursive;
+  --body:'Patrick Hand','Segoe Print','Chalkboard SE',system-ui,sans-serif;
+  --r1:255px 15px 225px 15px / 15px 225px 15px 255px;
+  --r2:15px 255px 15px 225px / 225px 15px 255px 15px;
+  --r3:28px 190px 22px 210px / 210px 22px 190px 28px;
+  --shadow:3px 4px 0 rgba(28,31,38,.13);
+  --shadow-lg:6px 7px 0 rgba(28,31,38,.13);
+  --maxw:1060px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;font-size:18px;-webkit-text-size-adjust:100%}
+html.present-root{font-size:20px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{
+  margin:0;color:var(--ink);font-family:var(--body);line-height:1.45;
+  background-color:var(--paper);
+  background-image:
+    linear-gradient(var(--grid) 1px,transparent 1px),
+    linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:28px 28px;
+  overflow-x:hidden;
+}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+use{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.rough{filter:url(#rough)}
+h1,h2,h3,h4{font-weight:700}
+a{color:var(--blue)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px dashed var(--blue);outline-offset:4px}
+[data-slide],[data-nav]{scroll-margin-top:96px}
+.visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- top bar ---------- */
+.topbar{position:sticky;top:0;z-index:60;background:rgba(251,249,243,.93);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-bottom:2px solid var(--ink)}
+.topbar-inner{display:flex;align-items:center;gap:.8rem 1.2rem;padding:.45rem 1rem;max-width:1500px;margin:0 auto;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:.7rem;min-width:0}
+.brand-mark{font-family:var(--hand);font-weight:700;font-size:1.55rem;letter-spacing:.14em;line-height:1.1;border:2.5px solid var(--red);color:var(--red);padding:0 .45rem 0 .6rem;border-radius:var(--r1);transform:rotate(-3deg)}
+.brand-tag{font-size:.86rem;color:var(--ink-soft);line-height:1.15}
+.phases{display:flex;align-items:center;gap:.15rem;margin:0 auto;list-style:none;padding:0}
+.phase{font-family:var(--hand);font-size:1.2rem;font-weight:700;background:none;border:2px solid transparent;padding:0 .5rem;border-radius:var(--r2);cursor:pointer;color:var(--ink-soft);transition:background .3s,color .3s}
+.phase:hover{color:var(--ink)}
+.phase.done{color:var(--blue)}
+.phase.active{background:var(--yellow);color:var(--ink);border-color:var(--ink);transform:rotate(-2deg)}
+.phase-arrow{color:var(--ink-soft);font-size:.9rem}
+.actions{display:flex;gap:.5rem;flex-wrap:wrap}
+.btn{font-family:var(--hand);font-size:1.22rem;font-weight:700;line-height:1.2;padding:.18rem .85rem;border:2.4px solid var(--ink);border-radius:var(--r1);background:var(--white);box-shadow:var(--shadow);cursor:pointer;color:var(--ink);transition:transform .15s ease,box-shadow .15s ease;white-space:nowrap}
+.btn:hover{transform:translate(-1px,-2px) rotate(-1deg);box-shadow:5px 6px 0 rgba(28,31,38,.15)}
+.btn:active{transform:translate(1px,1px)}
+.btn.primary{background:var(--blue);color:#fff;border-color:var(--ink)}
+.btn.warn{background:var(--yellow)}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--yellow)}
+.scrollbar{height:3px;background:var(--red);transform-origin:left;transform:scaleX(0)}
+@media (max-width:820px){
+  .topbar-inner{padding:.4rem .75rem}
+  .phases{order:3;width:100%;overflow-x:auto;justify-content:flex-start;scrollbar-width:none;margin:0}
+  .phases::-webkit-scrollbar{display:none}
+  .phase{font-size:1.05rem;white-space:nowrap}
+  .actions{margin-left:auto}
+  .btn{font-size:1.05rem;padding:.12rem .6rem}
+  .brand-tag{display:none}
+}
+
+/* ---------- side nav ---------- */
+.sidenav{position:fixed;left:12px;top:50%;transform:translateY(-44%);z-index:40;display:none}
+@media (min-width:1340px){.sidenav{display:block}}
+.sidenav ol{list-style:none;margin:0;padding:.55rem .45rem;border:2px solid var(--ink);border-radius:var(--r3);background:rgba(255,254,251,.9);box-shadow:var(--shadow);max-height:74vh;overflow:auto;scrollbar-width:thin}
+.sidenav a{display:flex;gap:.4rem;align-items:center;font-size:.8rem;line-height:1.25;color:var(--ink-soft);text-decoration:none;padding:.1rem .35rem;border-radius:6px;white-space:nowrap}
+.sidenav a:hover{color:var(--ink);background:var(--paper-2)}
+.sidenav .dot{width:9px;height:9px;flex:none;border:2px solid currentColor;border-radius:50% 40% 55% 45%}
+.sidenav a.active{color:var(--blue)}
+.sidenav a.active .dot{background:var(--yellow);border-color:var(--ink)}
+
+/* ---------- layout ---------- */
+main{max-width:var(--maxw);margin:0 auto;padding:0 1.2rem 3rem}
+section{position:relative;padding:3.5rem 0 1rem}
+.sec-title{font-family:var(--hand);font-size:clamp(2.3rem,5.4vw,3.7rem);line-height:1;margin:0 0 .4rem}
+.sec-kicker{font-family:var(--hand);font-size:1.35rem;color:var(--red);margin:0;transform:rotate(-1.5deg);display:inline-block}
+.scribble{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M2 8 C 30 2, 60 11, 95 6 S 160 2, 198 7' fill='none' stroke='%231d4ed8' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:100% .32em;background-position:0 100%;padding-bottom:.12em}
+.scribble.red{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M2 8 C 30 2, 60 11, 95 6 S 160 2, 198 7' fill='none' stroke='%23d62828' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E")}
+.hl{background:linear-gradient(100deg,transparent .5%,rgba(255,216,77,.85) 2%,rgba(255,216,77,.7) 96%,transparent 98%);padding:0 .25em;border-radius:.2em .5em .3em .6em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.hand{font-family:var(--hand);font-weight:700}
+.blue{color:var(--blue)} .red{color:var(--red)} .green{color:var(--green)}
+.center{text-align:center}
+
+.board{position:relative;background:var(--white);border:3px solid var(--ink);border-radius:var(--r3);box-shadow:var(--shadow-lg);padding:clamp(1.1rem,3vw,2.2rem)}
+.tape::before,.tape::after{content:"";position:absolute;width:110px;height:26px;background:rgba(255,216,77,.55);border:1px solid rgba(28,31,38,.07);top:-13px}
+.tape::before{left:12%;transform:rotate(-4deg)}
+.tape::after{right:12%;transform:rotate(3deg)}
+.sticky{position:relative;display:inline-block;background:var(--yellow-soft);padding:.8rem 1.2rem .9rem;box-shadow:3px 6px 14px rgba(28,31,38,.14);transform:rotate(-2.2deg);font-family:var(--hand);font-weight:700;font-size:1.65rem;line-height:1.15;border-bottom-right-radius:28px 6px}
+.stamp{display:inline-block;font-family:var(--hand);font-weight:700;color:var(--red);border:3px solid var(--red);padding:0 .7rem;transform:rotate(-6deg);border-radius:10px 6px 12px 8px;letter-spacing:.06em;line-height:1.3;background:rgba(253,228,225,.6)}
+
+/* ---------- reveal ---------- */
+html.js .reveal{opacity:0;transform:translateY(26px)}
+html.js .reveal.in{opacity:1;transform:none;transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1)}
+
+/* ---------- strike ---------- */
+.strike{position:relative;display:inline-block}
+.strike::after{content:"";position:absolute;left:-3%;top:50%;height:4px;width:106%;background:var(--red);border-radius:4px;transform:rotate(-3deg);transform-origin:left;transition:transform .7s .35s cubic-bezier(.6,.1,.2,1)}
+html.js .strike::after{transform:rotate(-3deg) scaleX(0)}
+html.js .in .strike::after,html.js .strike.in::after{transform:rotate(-3deg) scaleX(1)}
+
+/* ---------- flows ---------- */
+.flow{display:flex;flex-direction:column;align-items:center;margin:1rem auto;padding:0;list-style:none}
+.flow--h{flex-direction:row;flex-wrap:wrap;justify-content:center;row-gap:.7rem}
+.flow-node{position:relative;display:inline-flex;align-items:center;gap:.45rem;font-family:var(--hand);font-weight:700;font-size:1.4rem;line-height:1.1;padding:.28rem .85rem;background:var(--white);border:2.3px solid var(--ink);border-radius:var(--r1);box-shadow:var(--shadow);text-align:center}
+.flow-node:nth-child(4n+3){border-radius:var(--r2)}
+.flow-node .ic{width:1.55em;height:1.55em;flex:none;color:var(--blue)}
+.flow-node.hl{background:var(--yellow-soft)}
+.flow-node.red{border-color:var(--red);color:var(--red);background:var(--red-soft)}
+.flow-node.red .ic{color:var(--red)}
+.flow-node.blue{border-color:var(--blue);color:var(--blue);background:var(--blue-soft)}
+.flow-node.x{text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:3px;opacity:.75}
+.flow-arrow{display:block;width:30px;height:38px;color:var(--ink-soft);flex:none}
+.flow--h .flow-arrow{width:42px;height:30px;align-self:center}
+.flow-arrow svg{display:block;width:100%;height:100%;overflow:visible}
+.flow-arrow path{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:80;stroke-dashoffset:0}
+html.js .flow .flow-node{opacity:0;transform:scale(.86) rotate(-2deg)}
+html.js .flow .flow-arrow path{stroke-dashoffset:80}
+html.js .flow.in .flow-node{opacity:1;transform:none;transition:opacity .4s calc(var(--i)*70ms),transform .45s cubic-bezier(.3,1.6,.5,1) calc(var(--i)*70ms)}
+html.js .flow.in .flow-arrow path{stroke-dashoffset:0;transition:stroke-dashoffset .5s calc(var(--i)*70ms)}
+.flow--sm .flow-node{font-size:1.2rem;padding:.2rem .7rem}
+.flow--hero .flow-node{font-size:1.5rem;padding:.4rem 1rem}
+@media (max-width:600px){
+  .flow-node{font-size:1.2rem}
+  .flow--hero .flow-node{font-size:1.25rem;padding:.3rem .7rem}
+  .flow--h .flow-arrow{width:30px}
+}
+
+/* ---------- chips & WHY ---------- */
+.chips{list-style:none;display:flex;flex-wrap:wrap;gap:.45rem .5rem;padding:0;margin:.9rem 0}
+.chips li{display:inline-flex;align-items:center;gap:.35rem;padding:.12rem .65rem;border:1.8px solid var(--ink);border-radius:var(--r2);background:var(--white);font-size:1.02rem;line-height:1.3}
+.chips li:nth-child(3n){border-radius:var(--r1)}
+.chips li:nth-child(5n+2){background:var(--paper)}
+.why-btn{font-family:var(--hand);font-weight:700;font-size:.92rem;line-height:1;padding:.12rem .38rem .08rem;border:1.7px solid var(--red);color:var(--red);background:var(--red-soft);border-radius:999px 700px 900px 600px;cursor:pointer;transition:transform .15s,background .2s,color .2s;flex:none}
+.why-btn:hover{transform:rotate(-6deg) scale(1.08)}
+.why-btn[aria-expanded="true"]{background:var(--red);color:#fff}
+.why-pop{position:absolute;z-index:80;width:min(320px,calc(100vw - 24px));background:var(--yellow-soft);border:2.4px solid var(--ink);border-radius:var(--r3);padding:.75rem 2.2rem .85rem 1rem;box-shadow:5px 7px 0 rgba(28,31,38,.16);transform:rotate(-.8deg);animation:popin .25s ease}
+.why-pop h4{margin:0 0 .15rem;font-family:var(--hand);font-size:1.5rem;line-height:1.05;color:var(--red)}
+.why-pop .why-short{margin:0 0 .35rem;font-family:var(--hand);font-weight:700;font-size:1.3rem;color:var(--blue);line-height:1.15}
+.why-pop p{margin:0;font-size:1rem}
+.why-close{position:absolute;top:.35rem;right:.45rem;width:1.7rem;height:1.7rem;border:2px solid var(--ink);border-radius:50%;background:var(--white);cursor:pointer;line-height:1;font-size:1.1rem}
+@keyframes popin{from{opacity:0;transform:translateY(6px) rotate(-.8deg) scale(.96)}to{opacity:1}}
+
+/* ---------- collapse ---------- */
+.collapse{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .45s ease,opacity .3s ease,visibility 0s .45s}
+.collapse>div{overflow:hidden;min-height:0}
+.open>.collapse{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows .45s ease,opacity .35s ease .05s,visibility 0s}
+
+/* ---------- hero ---------- */
+.hero{padding-top:2.6rem;text-align:center}
+.hero h1{font-family:var(--hand);font-size:clamp(2.9rem,8vw,6rem);line-height:.95;margin:.4rem auto .6rem;max-width:15ch}
+.hero .sub{font-family:var(--hand);font-weight:700;font-size:clamp(1.6rem,3.6vw,2.4rem);margin:0;color:var(--blue);letter-spacing:.02em}
+.hero .sub span{display:inline-block}
+.hero .sub span:nth-child(odd){transform:rotate(-2deg)}
+.hero .sub span:nth-child(even){transform:rotate(1.5deg);color:var(--red)}
+.big-message{max-width:880px;margin:1.8rem auto 0;text-align:left;display:grid;gap:.7rem}
+.big-message p{margin:0;font-size:clamp(1.1rem,2vw,1.3rem)}
+.big-message .not{font-family:var(--hand);font-weight:700;font-size:clamp(1.6rem,3.4vw,2.2rem);color:var(--red);line-height:1.1}
+.big-message .path{font-family:var(--hand);font-weight:700;font-size:clamp(1.4rem,2.8vw,1.9rem);line-height:1.25}
+.big-message .path b{color:var(--blue)}
+.hero-pipe{margin-top:2.2rem;position:relative}
+.hero-pipe .board{padding-top:2.2rem}
+.pipe-label{position:absolute;top:-1rem;left:50%;transform:translateX(-50%) rotate(-1.5deg);background:var(--ink);color:var(--yellow);font-family:var(--hand);font-weight:700;font-size:1.3rem;padding:0 .9rem;border-radius:var(--r1);white-space:nowrap}
+@media (max-width:600px){.pipe-label{white-space:normal;width:86%;text-align:center;font-size:1.15rem;line-height:1.15;padding:.1rem .6rem}.hero-pipe .board{padding-top:3rem}}
+.hero-note{margin-top:1.6rem}
+.doodle{position:absolute;color:var(--blue);opacity:.55;pointer-events:none;animation:bob 7s ease-in-out infinite}
+.doodle.r{color:var(--red)}
+.doodle.k{color:var(--ink)}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(var(--rot,0deg))}50%{transform:translateY(-10px) rotate(calc(var(--rot,0deg) + 4deg))}}
+@media (max-width:900px){.doodle.hide-sm{display:none}}
+
+/* ---------- big idea ---------- */
+.idea-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;align-items:start;margin-top:1.2rem}
+@media (max-width:820px){.idea-grid{grid-template-columns:1fr}}
+.idea-col h3{font-family:var(--hand);font-size:2rem;margin:0 0 .4rem;line-height:1}
+.old-way{position:relative;padding:1rem;border:2.4px dashed var(--ink-soft);border-radius:var(--r2);background:var(--paper)}
+.old-way .flow{opacity:.72}
+.big-x{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.big-x path{fill:none;stroke:var(--red);stroke-width:6;stroke-linecap:round;stroke-dasharray:500;stroke-dashoffset:0}
+html.js .big-x path{stroke-dashoffset:500}
+html.js .in .big-x path{stroke-dashoffset:0;transition:stroke-dashoffset .6s ease .5s}
+html.js .in .big-x path+path{transition-delay:.9s}
+.old-caption{font-family:var(--hand);font-size:1.45rem;color:var(--red);margin:.8rem 0 0;font-weight:700}
+.idea-banner{margin:2rem auto 0;text-align:center;font-family:var(--hand);font-weight:700;font-size:clamp(1.8rem,4.2vw,2.8rem);line-height:1.1}
+
+/* ---------- roadmap ---------- */
+.roadmap-head{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.roadmap{display:flex;flex-direction:column;align-items:stretch;margin-top:1.4rem}
+.connector{height:78px;width:100%;color:var(--ink)}
+.connector svg{display:block;overflow:visible}
+.connector .c-line,.connector .c-head{fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.connector .c-line{stroke-dasharray:100;stroke-dashoffset:0}
+html.js .connector .c-line{stroke-dashoffset:100}
+html.js .connector.in .c-line{stroke-dashoffset:0;transition:stroke-dashoffset .8s ease}
+html.js .connector .c-head{opacity:0}
+html.js .connector.in .c-head{opacity:1;transition:opacity .2s .7s}
+
+.stage{position:relative;background:var(--white);border:2.6px solid var(--ink);border-radius:var(--r1);box-shadow:var(--shadow-lg);padding:1.3rem 1.4rem 1.1rem;width:100%}
+.stage:nth-of-type(3n+2){border-radius:var(--r2)}
+@media (min-width:900px){
+  .stage.side-l,.stage.side-r{width:88%}
+  .stage.side-l{align-self:flex-start}
+  .stage.side-r{align-self:flex-end}
+}
+.stage-tag{position:absolute;top:-.95rem;right:1.2rem;font-family:var(--hand);font-weight:700;font-size:1.1rem;background:var(--yellow);border:2px solid var(--ink);padding:0 .6rem;transform:rotate(2.5deg);border-radius:4px 7px 5px 8px;letter-spacing:.05em}
+.stage-title{margin:0}
+.stage-head{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:.7rem;width:100%;cursor:pointer;font-family:var(--hand);font-size:clamp(1.75rem,3.6vw,2.5rem);font-weight:700;line-height:1.02}
+.stage-head:focus-visible{outline:3px dashed var(--blue);outline-offset:6px;border-radius:10px}
+.stage-num{display:grid;place-items:center;flex:none;width:2.6rem;height:2.6rem;border:2.6px solid var(--red);color:var(--red);border-radius:50% 44% 56% 47%;font-size:1.6rem;transform:rotate(-6deg)}
+.stage-ic{width:2.8rem;height:2.8rem;flex:none;color:var(--blue)}
+.stage-name{flex:1;min-width:0}
+.stage-plus{flex:none;font-family:var(--body);font-size:.82rem;font-weight:400;border:2px dashed var(--ink-soft);color:var(--ink-soft);padding:.15rem .55rem;border-radius:var(--r2);white-space:nowrap;transition:background .2s,color .2s}
+.stage-head:hover .stage-plus{background:var(--yellow-soft);color:var(--ink)}
+.stage.open .stage-plus{background:var(--ink);color:var(--yellow);border-style:solid;border-color:var(--ink)}
+.stage-plus .chev{display:inline-block;transition:transform .3s}
+.stage.open .stage-plus .chev{transform:rotate(180deg)}
+@media (max-width:600px){.stage-plus .t{display:none}.stage-ic{display:none}}
+.note{font-family:var(--hand);font-weight:700;font-size:1.5rem;line-height:1.15;color:var(--blue);margin:.7rem 0 .2rem}
+.note.red{color:var(--red)}
+.note::before{content:"✎ ";color:var(--ink-soft);font-weight:500}
+.diagram-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:center}
+@media (max-width:760px){.diagram-row{grid-template-columns:1fr}}
+.sub-h{font-family:var(--hand);font-weight:700;font-size:1.45rem;margin:1rem 0 0;color:var(--ink-soft)}
+.more-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem;padding-top:1rem}
+@media (max-width:760px){.more-grid{grid-template-columns:1fr}}
+.more{border:2px dashed var(--ink-soft);border-radius:var(--r3);padding:.6rem .85rem .7rem;background:var(--paper)}
+.more h4{margin:0 0 .2rem;font-family:var(--hand);font-size:1.45rem;line-height:1.05}
+.more p{margin:0;font-size:1rem}
+.more.why h4{color:var(--red)} .more.what h4{color:var(--blue)} .more.proj h4{color:var(--green)}
+
+/* prominent / special stages */
+.stage--twist{border-width:3.4px;border-color:var(--blue);background:
+  radial-gradient(circle at 92% 12%,rgba(255,216,77,.28),transparent 32%),var(--white)}
+.twist-stamp{position:absolute;top:-1.2rem;left:1.2rem;font-size:1.25rem;background:var(--white)}
+.stage--alert{border:3.4px solid var(--red);background:
+  repeating-linear-gradient(-45deg,rgba(214,40,40,.035) 0 14px,transparent 14px 28px),var(--white)}
+.stage--alert .stage-num{background:var(--red);color:#fff}
+.siren{display:inline-flex;align-items:center;gap:.5rem;background:var(--red);color:#fff;font-family:var(--hand);font-weight:700;font-size:1.3rem;padding:.05rem .8rem;border-radius:var(--r2);margin-top:.6rem;transform:rotate(-1.5deg)}
+.siren .dot{width:12px;height:12px;border-radius:50%;background:var(--yellow);animation:blink 1s steps(2,start) infinite}
+@keyframes blink{to{visibility:hidden}}
+.wide{width:100%}
+
+.stage--project{border:3.4px solid var(--ink);background:var(--yellow-soft);padding-top:1.9rem}
+.proj-stamp{position:absolute;top:-1.25rem;left:1.2rem;font-size:1.4rem;background:var(--white)}
+.stage--project .flow-node{background:var(--white)}
+.stage--project .flow-node.hl{background:var(--yellow)}
+.stage-divider{display:flex;align-items:baseline;flex-wrap:wrap;gap:.2rem 1rem;margin:1.2rem 0 1.4rem;padding:.4rem 0 .5rem;border-bottom:3px solid var(--ink)}
+.sd-num{font-family:var(--hand);font-weight:700;font-size:1.3rem;color:#fff;background:var(--red);padding:0 .7rem;border-radius:var(--r2);transform:rotate(-3deg)}
+.sd-name{font-family:var(--hand);font-weight:700;font-size:clamp(2rem,4.6vw,3rem);line-height:1}
+.sd-sec{margin-left:auto;color:var(--ink-soft);font-size:.95rem}
+.proj-list{list-style:none;padding:0;margin:.8rem 0 .4rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:.6rem}
+.proj-list li{display:flex;gap:.6rem;align-items:center;background:var(--white);border:2px solid var(--ink);border-radius:var(--r1);padding:.4rem .7rem;font-size:1.05rem;line-height:1.25;box-shadow:var(--shadow)}
+.proj-list li:nth-child(even){border-radius:var(--r2)}
+.proj-list .pn{display:grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:50% 45% 55% 48%;background:var(--blue);color:#fff;font-family:var(--hand);font-weight:700;font-size:1.3rem}
+.proj-list small{color:var(--ink-soft);white-space:nowrap}
+.gitops-zoom{margin-top:1rem;border:2.4px dashed var(--blue);border-radius:var(--r3);padding:.8rem 1rem;background:var(--blue-soft)}
+.gitops-zoom h4{font-size:clamp(1.6rem,3.2vw,2.1rem);margin:0;line-height:1.05}
+.sec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:.9rem;margin-top:1.2rem}
+.sec-box{position:relative;border:2.3px solid var(--ink);border-radius:var(--r2);padding:.7rem .9rem .8rem 3.6rem;background:var(--paper);min-height:88px}
+.sec-box:nth-child(odd){border-radius:var(--r1)}
+.sec-box svg{position:absolute;left:.7rem;top:.8rem;width:2.4rem;height:2.4rem;color:var(--red)}
+.sec-box h4{margin:0;font-family:var(--hand);font-size:1.5rem;line-height:1.05}
+.sec-box p{margin:.15rem 0 0;font-size:.98rem}
+.stats{display:flex;justify-content:center;flex-wrap:wrap;gap:.6rem 1rem;margin:1.2rem 0 0;padding:0;list-style:none}
+.stats li{font-family:var(--hand);font-weight:700;font-size:1.35rem;border:2px dashed var(--ink-soft);border-radius:var(--r2);padding:0 .7rem}
+.stats b{color:var(--red);font-size:1.6rem}
+.project-grid{margin-top:.6rem;display:grid;grid-template-columns:1fr 1fr;gap:1.4rem;align-items:center}
+@media (max-width:760px){.project-grid{grid-template-columns:1fr}}
+.project-msg{font-family:var(--hand);font-weight:700;font-size:clamp(1.8rem,3.6vw,2.4rem);line-height:1.1;margin:0 0 .6rem}
+
+.integration{text-align:center}
+.integration h3{font-family:var(--hand);font-size:clamp(2.1rem,5vw,3.2rem);margin:.2rem 0 .4rem;line-height:1}
+
+/* terms */
+.terms-board{border-style:dashed;border-color:var(--blue)}
+.terms-board h3{font-family:var(--hand);font-size:clamp(2.1rem,5vw,3.2rem);margin:0;line-height:1}
+.terms-tools{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+.terms{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1rem;align-items:start;margin-top:1.2rem}
+.term{background:var(--white);border:2.3px solid var(--ink);border-radius:var(--r2);box-shadow:var(--shadow);transition:transform .2s,box-shadow .2s,background .2s}
+.term:nth-child(odd){border-radius:var(--r1)}
+.term:hover{transform:translateY(-2px) rotate(-.4deg)}
+.term.open{background:var(--yellow-soft);box-shadow:var(--shadow-lg)}
+.term h4{margin:0}
+.term-head{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:.6rem;width:100%;padding:.7rem .9rem;cursor:pointer;font-family:var(--hand);font-weight:700;font-size:1.65rem;line-height:1.05}
+.term-head:focus-visible{outline:3px dashed var(--blue);outline-offset:3px;border-radius:12px}
+.term-ic{width:2.2rem;height:2.2rem;flex:none;color:var(--blue)}
+.term-name{flex:1}
+.term-hint{font-family:var(--body);font-size:.8rem;font-weight:400;color:var(--ink-soft);border:1.6px dashed var(--ink-soft);border-radius:999px;padding:0 .45rem}
+.term.open .term-hint{border-style:solid;background:var(--ink);color:var(--yellow)}
+.term-body{padding:0 .95rem .9rem}
+.term-body .def{margin:0 0 .5rem;font-size:1.04rem}
+.term-body .def b{color:var(--blue)}
+.term-body .ex{margin:0;font-size:.98rem;border-left:3px solid var(--red);padding-left:.6rem}
+.term-body .ex b{color:var(--red);font-family:var(--hand);font-size:1.2rem}
+
+/* k8s & converge drawings */
+.drawing{width:100%;height:auto;display:block}
+.drawing .sk{fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.drawing .sk .dash{stroke-dasharray:10 7;stroke:var(--blue)}
+.drawing .sk .fy{fill:var(--yellow-soft)}
+.drawing .sk .fb{fill:var(--blue-soft);stroke:var(--blue)}
+.drawing .sk .fw{fill:var(--white)}
+.drawing .sk .fr{fill:var(--red-soft);stroke:var(--red)}
+.drawing text{font-family:var(--hand);font-weight:700;fill:var(--ink);font-size:20px;text-anchor:middle}
+.drawing text.s{font-size:16px;font-weight:500;fill:var(--ink-soft)}
+.drawing text.b{fill:var(--blue)}
+.drawing text.r{fill:var(--red)}
+.drawing text.l{text-anchor:start}
+.drawing use{color:var(--ink)}
+.pod{animation:podpulse 3.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.pod:nth-of-type(2n){animation-delay:.8s}
+.pod:nth-of-type(3n){animation-delay:1.6s}
+@keyframes podpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+
+/* dashboard */
+.dash{background:var(--white);border:2.6px solid var(--ink);border-radius:var(--r2);padding:1rem 1.1rem;box-shadow:var(--shadow);font-family:var(--hand)}
+.dash-top{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:1.35rem;border-bottom:2px dashed var(--ink-soft);padding-bottom:.3rem;margin-bottom:.6rem}
+.live{display:inline-flex;align-items:center;gap:.35rem;color:var(--red);font-size:1.1rem}
+.live i{width:10px;height:10px;border-radius:50%;background:var(--red);animation:blink 1.2s steps(2,start) infinite}
+.bar-row{display:grid;grid-template-columns:6.4rem 1fr 3.2rem;align-items:center;gap:.6rem;font-size:1.35rem;font-weight:700;margin:.25rem 0}
+.bar-row .v{text-align:right;font-family:var(--body);font-weight:400;font-size:.95rem;color:var(--ink-soft)}
+.bar{height:20px;border:2px solid var(--ink);border-radius:var(--r2);overflow:hidden;background:var(--paper)}
+.bar i{display:block;height:100%;width:var(--w);background:repeating-linear-gradient(-45deg,var(--blue) 0 6px,#5b85f2 6px 12px)}
+html.js .bar i{width:0;transition:width 1.4s cubic-bezier(.2,.7,.2,1)}
+html.js .dash.in .bar i{width:var(--w)}
+.bar.err i{background:repeating-linear-gradient(-45deg,var(--red) 0 6px,#ea6a6a 6px 12px)}
+.bar.tok i{background:repeating-linear-gradient(-45deg,#e8b800 0 6px,var(--yellow) 6px 12px)}
+.spark{width:100%;height:60px;margin-top:.4rem}
+.spark path{fill:none;stroke:var(--blue);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.spark .alert-line{stroke:var(--red);stroke-dasharray:6 6;stroke-width:2}
+
+/* multi-stack */
+.stack-row{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem}
+@media (max-width:600px){.stack-row{grid-template-columns:repeat(2,1fr)}}
+
+/* journey */
+.journey{text-align:center}
+.journey .sec-title{font-size:clamp(3rem,9vw,6rem)}
+.journey-board{padding:clamp(1rem,2.4vw,2rem)}
+.journey-map{width:100%;margin-top:.6rem}
+.journey-map svg{display:block;overflow:visible;margin:0 auto}
+.j-track{fill:none;stroke:var(--ink-soft);stroke-width:3;stroke-dasharray:2 11;stroke-linecap:round}
+.j-prog{fill:none;stroke:var(--blue);stroke-width:5.5;stroke-linecap:round;stroke-linejoin:round}
+.j-box{fill:var(--white);stroke:var(--ink);stroke-width:2.6;transition:fill .4s}
+.j-ic{color:var(--blue)}
+.j-node text{font-family:var(--hand);font-weight:700;fill:var(--ink);text-anchor:middle}
+.j-num circle{fill:var(--red);stroke:var(--ink);stroke-width:2}
+.j-num text{fill:#fff;font-family:var(--body);font-weight:400;font-size:13px}
+.j-inner{transform-box:fill-box;transform-origin:center}
+.j-node.lit .j-box{fill:var(--yellow-soft)}
+.j-node.lit .j-ic{color:var(--red)}
+.j-node.lit .j-inner{animation:jpop .55s cubic-bezier(.3,1.7,.5,1)}
+.j-node.final.lit .j-box{fill:var(--yellow)}
+@keyframes jpop{0%{transform:scale(1)}40%{transform:scale(1.1) rotate(-2deg)}100%{transform:scale(1)}}
+.j-packet{fill:var(--yellow);stroke:var(--ink);stroke-width:2.6}
+.journey-controls{display:flex;justify-content:center;gap:.6rem;flex-wrap:wrap;margin-top:.4rem}
+.journey-caption{min-height:2.2em;font-family:var(--hand);font-weight:700;font-size:clamp(1.35rem,2.6vw,1.8rem);margin:1rem 0 .2rem;color:var(--blue)}
+.journey-caption .step{color:var(--red)}
+.under{display:flex;justify-content:center;gap:1rem 2.4rem;flex-wrap:wrap;margin-top:1.4rem}
+.under .sticky{font-size:clamp(1.6rem,3.4vw,2.3rem)}
+.under .sticky:nth-child(2){transform:rotate(1.8deg);background:var(--blue-soft)}
+
+/* interview */
+.say-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:1.5rem;align-items:start}
+@media (max-width:820px){.say-grid{grid-template-columns:1fr}}
+.say h3{font-family:var(--hand);font-size:clamp(2.2rem,5vw,3.2rem);margin:0 0 .5rem;line-height:1}
+.say blockquote{margin:0;font-family:var(--hand);font-weight:700;font-size:clamp(1.45rem,2.7vw,1.9rem);line-height:1.3}
+.say.bad .board{background:var(--paper);border-style:dashed;border-color:var(--red)}
+.say.bad blockquote{color:var(--ink-soft)}
+.say.good .board{border-color:var(--blue)}
+.say mark{background:linear-gradient(100deg,transparent 1%,rgba(255,216,77,.8) 3%,rgba(255,216,77,.65) 95%,transparent 98%);color:inherit;padding:0 .12em;border-radius:.2em}
+.keyline{text-align:center;margin-top:2rem}
+
+/* goal */
+.goal-grid{display:grid;grid-template-columns:1fr 1.3fr;gap:1.6rem;align-items:center}
+@media (max-width:820px){.goal-grid{grid-template-columns:1fr}}
+.not-list{list-style:none;padding:0;margin:0;display:grid;gap:.55rem}
+.not-list li{font-family:var(--hand);font-weight:700;font-size:1.65rem;color:var(--ink-soft)}
+.not-list li .x{color:var(--red);margin-right:.35rem}
+.prod-eng{font-family:var(--hand);font-size:clamp(2.6rem,6vw,4rem);line-height:1;margin:.1rem 0 .4rem}
+.prod-eng .tick{color:var(--green)}
+.verbs{display:flex;flex-wrap:wrap;gap:.6rem;margin:.6rem 0 1rem}
+.verb{font-family:var(--hand);font-weight:700;font-size:clamp(1.5rem,3vw,2rem);letter-spacing:.06em;border:2.6px solid var(--ink);padding:0 .8rem;border-radius:var(--r1);background:var(--white);box-shadow:var(--shadow)}
+.verb:nth-child(odd){transform:rotate(-2deg);border-radius:var(--r2)}
+.verb:nth-child(3n){background:var(--yellow-soft)}
+html.js .goal .verb{opacity:0;transform:translateY(10px) scale(.9)}
+html.js .goal.in .verb{opacity:1;transform:rotate(var(--rot,0deg));transition:opacity .4s calc(var(--i)*120ms + .3s),transform .45s cubic-bezier(.3,1.6,.5,1) calc(var(--i)*120ms + .3s)}
+.combo{font-family:var(--hand);font-weight:700;font-size:clamp(1.6rem,3.6vw,2.4rem);color:var(--blue);margin:0}
+
+/* cta */
+.cta{text-align:center;padding-bottom:2rem}
+.cta blockquote{max-width:900px;margin:1.2rem auto 0;font-size:clamp(1.15rem,2.2vw,1.45rem);line-height:1.55;text-align:left}
+.cta blockquote strong{font-weight:400}
+.final-lines{margin:2.4rem 0 1rem;display:grid;gap:.2rem;justify-items:center}
+.final-lines h2{font-family:var(--hand);font-size:clamp(3rem,10vw,6.4rem);line-height:.95;margin:0;letter-spacing:.02em}
+.final-lines h2:nth-child(1){color:var(--ink);transform:rotate(-2deg)}
+.final-lines h2:nth-child(2){color:var(--red);transform:rotate(1deg)}
+.final-lines h2:nth-child(3){color:var(--blue);transform:rotate(-1deg)}
+.final-lines h2:nth-child(4){color:var(--ink);transform:rotate(1.6deg)}
+.final-lines h2:nth-child(4) span{background:linear-gradient(100deg,transparent 1%,rgba(255,216,77,.9) 3%,rgba(255,216,77,.75) 95%,transparent 98%);padding:0 .15em}
+html.js .final-lines h2{opacity:0;translate:0 18px}
+html.js .final-lines.in h2{opacity:1;translate:0 0;transition:opacity .5s,translate .5s}
+html.js .final-lines.in h2:nth-child(2){transition-delay:.25s}
+html.js .final-lines.in h2:nth-child(3){transition-delay:.5s}
+html.js .final-lines.in h2:nth-child(4){transition-delay:.75s}
+
+footer{border-top:2px solid var(--ink);padding:1.2rem 1rem 1.6rem;text-align:center;background:rgba(255,254,251,.7)}
+footer .foot-main{font-family:var(--hand);font-weight:700;font-size:1.5rem;margin:0}
+footer .keys{font-size:.88rem;color:var(--ink-soft);margin:.4rem 0 0}
+kbd{font-family:var(--body);border:1.6px solid var(--ink-soft);border-bottom-width:3px;border-radius:5px;padding:0 .35rem;background:var(--white);font-size:.85rem}
+
+/* ---------- presentation mode ---------- */
+.present-bar{position:fixed;right:14px;bottom:14px;z-index:90;display:none;gap:.4rem;flex-wrap:wrap;justify-content:flex-end}
+body.present .present-bar{display:flex}
+body.present .sidenav{display:none}
+body.present .topbar{background:rgba(251,249,243,.82)}
+body.present .topbar .brand,body.present .topbar .actions{display:none}
+body.present main{max-width:1320px}
+body.present .stage.side-l,body.present .stage.side-r{width:100%}
+body.present .connector{height:60px}
+.present-bar .btn{font-size:1.1rem;padding:.1rem .7rem}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  html.js .reveal,html.js .flow .flow-node,html.js .goal .verb,html.js .final-lines h2{opacity:1;transform:none;translate:none}
+  html.js .flow .flow-arrow path,html.js .connector .c-line,html.js .big-x path{stroke-dashoffset:0}
+  html.js .connector .c-head{opacity:1}
+  html.js .strike::after{transform:rotate(-3deg) scaleX(1)}
+  html.js .bar i{width:var(--w)}
+}
+@media print{.topbar,.sidenav,.present-bar,.journey-controls{display:none}html.js .reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<!-- ============ SVG SPRITE: doodles, filters, markers ============ -->
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <marker id="ah" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1.5 1.5 L10.5 6 L1.5 10.5" fill="none" stroke="#1c1f26" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="ahb" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M1.5 1.5 L10.5 6 L1.5 10.5" fill="none" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <symbol id="i-laptop" viewBox="0 0 64 64"><rect x="12" y="13" width="40" height="28" rx="3"/><path d="M5 47h54l-4 6H9z"/><path d="M26 23l-5 4.5 5 4.5M38 23l5 4.5-5 4.5M34 21l-4 13"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 64 64"><path d="M18 47h30a10 10 0 0 0 1.5-19.9A14 14 0 0 0 22.4 23 11 11 0 0 0 18 47z"/><path d="M26 38h14" stroke-dasharray="3 5"/></symbol>
+  <symbol id="i-server" viewBox="0 0 64 64"><rect x="13" y="7" width="38" height="14" rx="2.5"/><rect x="13" y="25" width="38" height="14" rx="2.5"/><rect x="13" y="43" width="38" height="14" rx="2.5"/><path d="M19 14h11M19 32h11M19 50h11"/><circle cx="44" cy="14" r="1.8"/><circle cx="44" cy="32" r="1.8"/><circle cx="44" cy="50" r="1.8"/></symbol>
+  <symbol id="i-container" viewBox="0 0 64 64"><rect x="9" y="27" width="15" height="12"/><rect x="25" y="27" width="15" height="12"/><rect x="41" y="27" width="15" height="12"/><rect x="25" y="14" width="15" height="12"/><path d="M14 29v8M19 29v8M30 29v8M35 29v8M46 29v8M51 29v8M30 16v8M35 16v8"/><path d="M5 46c6 5 12 5 18 0s12-5 18 0 12 5 18 0"/></symbol>
+  <symbol id="i-k8s" viewBox="0 0 64 64"><path d="M32 8 L50.8 17 L55.4 37.4 L42.4 53.6 L21.6 53.6 L8.6 37.4 L13.2 17 Z"/><circle cx="32" cy="32" r="6"/><path d="M32 26V15M36.7 28.3l8.6-6.9M37.9 33.3l10.7 2.4M34.6 37.4l4.8 9.9M29.4 37.4l-4.8 9.9M26.1 33.3l-10.7 2.4M27.3 28.3l-8.6-6.9"/></symbol>
+  <symbol id="i-brain" viewBox="0 0 64 64"><path d="M30 11c-6-3-14 1-14 8-6 1-9 8-5 13-3 5 0 12 6 12 1 6 8 9 13 5z"/><path d="M34 11c6-3 14 1 14 8 6 1 9 8 5 13 3 5 0 12-6 12-1 6-8 9-13 5z"/><path d="M30 11v38M34 11v38M21 23c3 0 6 2 6 6M43 23c-3 0-6 2-6 6M19 38c3-1 6 0 8 3M45 38c-3-1-6 0-8 3"/></symbol>
+  <symbol id="i-db" viewBox="0 0 64 64"><ellipse cx="32" cy="14" rx="18" ry="6"/><path d="M14 14v36c0 3.3 8 6 18 6s18-2.7 18-6V14"/><path d="M14 26c0 3.3 8 6 18 6s18-2.7 18-6M14 38c0 3.3 8 6 18 6s18-2.7 18-6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 64 64"><path d="M32 6l20 8v14c0 14-9 24-20 30C21 52 12 42 12 28V14z"/><path d="M23 31l6 6 12-13"/></symbol>
+  <symbol id="i-git" viewBox="0 0 64 64"><circle cx="20" cy="13" r="5"/><circle cx="20" cy="51" r="5"/><circle cx="45" cy="22" r="5"/><path d="M20 18v28M45 27c0 13-25 8-25 19"/></symbol>
+  <symbol id="i-graph" viewBox="0 0 64 64"><path d="M9 7v47h47"/><path d="M15 44l10-13 8 7 10-17 9 7"/><circle cx="43" cy="21" r="2.2"/></symbol>
+  <symbol id="i-robot" viewBox="0 0 64 64"><rect x="14" y="20" width="36" height="28" rx="7"/><path d="M32 20v-8"/><circle cx="32" cy="9" r="3"/><circle cx="25" cy="32" r="3.6"/><circle cx="39" cy="32" r="3.6"/><path d="M25 41h14M8 29v11M56 29v11M22 48v7M42 48v7"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 64 64"><path d="M32 7L59 55H5z"/><path d="M32 23v15"/><circle cx="32" cy="46" r="1.9"/></symbol>
+  <symbol id="i-user" viewBox="0 0 64 64"><circle cx="32" cy="20" r="9"/><path d="M14 55c2-12 9-19 18-19s16 7 18 19"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 64 64"><circle cx="32" cy="32" r="7"/><circle cx="32" cy="32" r="16"/><path d="M32 8v8M32 48v8M8 32h8M48 32h8M15 15l6 6M43 43l6 6M49 15l-6 6M21 43l-6 6"/></symbol>
+  <symbol id="i-blocks" viewBox="0 0 64 64"><path d="M32 7l20 10v22L32 49 12 39V17z"/><path d="M12 17l20 10 20-10M32 27v22"/><path d="M8 52l24 6 24-6" stroke-dasharray="3 5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 64 64"><rect x="14" y="28" width="36" height="26" rx="3"/><path d="M22 28v-8a10 10 0 0 1 20 0v8"/><circle cx="32" cy="40" r="3"/><path d="M32 43v5"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 64 64"><path d="M13 30a19 19 0 0 1 33-11"/><path d="M47 10v9h-9"/><path d="M51 34a19 19 0 0 1-33 11"/><path d="M17 54v-9h9"/></symbol>
+  <symbol id="i-rocket" viewBox="0 0 64 64"><path d="M32 5c10 8 12 20 8 34H24C20 25 22 13 32 5z"/><circle cx="32" cy="21" r="4"/><path d="M24 31l-8 9v7l8-4M40 31l8 9v7l-8-4M28 45l4 11 4-11"/></symbol>
+  <symbol id="i-search" viewBox="0 0 64 64"><circle cx="27" cy="27" r="15"/><path d="M38 38l16 16M20 24a8 8 0 0 1 7-5"/></symbol>
+  <symbol id="i-book" viewBox="0 0 64 64"><path d="M10 12h17c3 0 5 2 5 5v37c0-2-2-4-5-4H10zM54 12H37c-3 0-5 2-5 5v37c0-2 2-4 5-4h17z"/><path d="M16 22h10M16 30h10M38 22h10M38 30h10"/></symbol>
+  <symbol id="i-term" viewBox="0 0 64 64"><rect x="7" y="11" width="50" height="42" rx="4"/><path d="M7 20h50M15 30l8 6-8 6M28 44h13"/></symbol>
+  <symbol id="i-net" viewBox="0 0 64 64"><circle cx="32" cy="13" r="6"/><circle cx="13" cy="49" r="6"/><circle cx="51" cy="49" r="6"/><circle cx="32" cy="35" r="4"/><path d="M32 19v12M28.5 37.5L17 45M35.5 37.5L47 45M19 49h26"/></symbol>
+  <symbol id="i-pipe" viewBox="0 0 64 64"><rect x="4" y="24" width="14" height="16" rx="2"/><rect x="25" y="24" width="14" height="16" rx="2"/><rect x="46" y="24" width="14" height="16" rx="2"/><path d="M18 32h7M39 32h7M22 29l3 3-3 3M43 29l3 3-3 3"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 64 64"><path d="M32 8l24 12-24 12L8 20z"/><path d="M8 32l24 12 24-12M8 44l24 12 24-12"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 64 64"><rect x="18" y="18" width="28" height="28" rx="3"/><rect x="26" y="26" width="12" height="12"/><path d="M24 10v8M32 10v8M40 10v8M24 46v8M32 46v8M40 46v8M10 24h8M10 32h8M10 40h8M46 24h8M46 32h8M46 40h8"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 64 64"><path d="M23 7v12M41 7v12"/><path d="M16 19h32v10a16 16 0 0 1-32 0z"/><path d="M32 45v12"/></symbol>
+  <symbol id="i-target" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><circle cx="32" cy="32" r="13"/><circle cx="32" cy="32" r="4"/><path d="M45 19l10-10M49 9h6v6"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 64 64"><path d="M5 32s10-16 27-16 27 16 27 16-10 16-27 16S5 32 5 32z"/><circle cx="32" cy="32" r="7"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 64 64"><path d="M9 13h46v29H30l-11 10V42H9z"/><path d="M18 23h28M18 31h18"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 64 64"><circle cx="14" cy="18" r="4"/><circle cx="22" cy="44" r="4"/><circle cx="38" cy="14" r="4"/><circle cx="48" cy="40" r="4"/><circle cx="33" cy="30" r="4"/><path d="M8 56h50M8 56V6" stroke-dasharray="2 5"/></symbol>
+</svg>
+
+<!-- ============ TOP BAR ============ -->
+<header class="topbar" id="top">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-mark">VEDINC</span>
+      <span class="brand-tag">Azure + AWS DevSecOps | AI | AIOps | SRE</span>
+    </div>
+    <nav aria-label="Journey phases">
+      <ol class="phases" id="phases">
+        <li><button class="phase" type="button" data-goto="foundation">FOUNDATION</button></li>
+        <li class="phase-arrow" aria-hidden="true">→</li>
+        <li><button class="phase" type="button" data-goto="build">BUILD</button></li>
+        <li class="phase-arrow" aria-hidden="true">→</li>
+        <li><button class="phase" type="button" data-goto="ship">SHIP</button></li>
+        <li class="phase-arrow" aria-hidden="true">→</li>
+        <li><button class="phase" type="button" data-goto="run">RUN</button></li>
+        <li class="phase-arrow" aria-hidden="true">→</li>
+        <li><button class="phase" type="button" data-goto="improve">IMPROVE</button></li>
+      </ol>
+    </nav>
+    <div class="actions">
+      <button class="btn primary" type="button" id="btnJourney">▶ Show Full Journey</button>
+      <button class="btn warn" type="button" id="btnPresent" aria-pressed="false">⛶ Presentation Mode</button>
+    </div>
+  </div>
+  <div class="scrollbar" id="scrollbar"></div>
+</header>
+
+<nav class="sidenav" aria-label="Sections"><ol id="sidenavList"></ol></nav>
+
+<main id="main">
+
+<!-- ============ HERO ============ -->
+<section class="hero" id="hero" data-slide data-nav="Start">
+  <svg class="doodle hide-sm" style="left:-2%;top:40px;width:74px;--rot:-8deg" aria-hidden="true"><use href="#i-laptop" class="rough"/></svg>
+  <svg class="doodle r hide-sm" style="right:0;top:20px;width:70px;--rot:6deg;animation-delay:-2s" aria-hidden="true"><use href="#i-brain" class="rough"/></svg>
+  <svg class="doodle k hide-sm" style="left:4%;top:300px;width:64px;--rot:10deg;animation-delay:-4s" aria-hidden="true"><use href="#i-k8s" class="rough"/></svg>
+  <svg class="doodle hide-sm" style="right:5%;top:280px;width:78px;--rot:-4deg;animation-delay:-1s" aria-hidden="true"><use href="#i-cloud" class="rough"/></svg>
+  <svg class="doodle r hide-sm" style="left:16%;top:-6px;width:50px;--rot:4deg;animation-delay:-3s" aria-hidden="true"><use href="#i-shield" class="rough"/></svg>
+  <svg class="doodle k hide-sm" style="right:17%;top:150px;width:54px;--rot:-10deg;animation-delay:-5s" aria-hidden="true"><use href="#i-robot" class="rough"/></svg>
+
+  <p class="sec-kicker">Demo class · whiteboard edition</p>
+  <h1>From DevOps to <span class="hl">AI-Native</span> <span class="scribble red">DevSecOps</span> Engineer</h1>
+  <p class="sub"><span>Build.</span> <span>Secure.</span> <span>Deploy.</span> <span>Observe.</span> <span>Operate.</span></p>
+  <ul class="stats" aria-label="Batch structure">
+    <li><b>19</b> sections</li><li><b>5</b> stages</li><li><b>8</b> hands-on projects + capstone</li><li><b>2</b> clouds</li>
+  </ul>
+
+  <div class="big-message reveal">
+    <p class="not"><span class="strike">We are not learning 30–40 tools independently.</span></p>
+    <p class="path">We are taking applications from <b>code</b> → <b>AI</b> → <b>security</b> → <b>cloud</b> → <b>automation</b> → <b>containers</b> → <b>Kubernetes</b> → <b>GitOps</b> → <b>observability</b> → <b>AIOps</b> → <b>SRE</b> → <span class="hl">production</span>.</p>
+  </div>
+
+  <div class="hero-pipe reveal">
+    <div class="board tape">
+      <span class="pipe-label">the pipeline we will build — click any WHY?</span>
+      <ol class="flow flow--h flow--hero" data-why data-flow="CODE@laptop > CLOUD@cloud > *AI APPLICATION@brain > ^DEVSECOPS@shield > TERRAFORM@blocks > DOCKER@container > KUBERNETES@k8s > GITOPS@loop > OBSERVABILITY@graph > *AIOPS@robot > !SRE@alert > *PRODUCTION@rocket"></ol>
+    </div>
+  </div>
+
+  <div class="hero-note reveal"><span class="sticky">Tools will change.<br>Engineering thinking stays. ✍</span></div>
+</section>
+
+<!-- ============ BIG IDEA ============ -->
+<section id="idea" data-slide data-nav="Big Idea">
+  <div class="board reveal">
+    <p class="sec-kicker">the big idea</p>
+    <h2 class="sec-title">Why are we learning <span class="scribble">all of this?</span></h2>
+    <div class="idea-grid">
+      <div class="idea-col">
+        <h3 class="red">Traditional approach</h3>
+        <div class="old-way">
+          <ol class="flow flow--h flow--sm" data-flow="Learn Tool > Get Certificate > Attend Interview"></ol>
+          <svg class="big-x" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M6 10 C 30 35, 60 65, 94 90" vector-effect="non-scaling-stroke"/><path d="M94 12 C 70 38, 35 62, 7 88" vector-effect="non-scaling-stroke"/></svg>
+        </div>
+        <p class="old-caption">✗ Tool-by-tool memorising. Falls apart in the first real incident.</p>
+        <p class="note" style="margin-top:1.4rem">One application. One journey.<br>Every tool appears exactly when the problem needs it.</p>
+      </div>
+      <div class="idea-col">
+        <h3 class="blue">Our approach</h3>
+        <ol class="flow" data-flow="!Problem > Build Application > *Add AI > ^Secure It > Automate It > Deploy It > Observe It > Operate It > *Improve It"></ol>
+      </div>
+    </div>
+    <p class="idea-banner"><span class="hl">We learn technology by solving engineering problems.</span></p>
+  </div>
+</section>
+
+<!-- ============ ROADMAP ============ -->
+<section id="roadmap">
+  <div class="roadmap-head">
+    <div>
+      <p class="sec-kicker">the complete batch roadmap</p>
+      <h2 class="sec-title">One journey. <span class="scribble">19 sections.</span></h2>
+      <p style="margin:.2rem 0 0;color:var(--ink-soft)">Click any stage to open <b>why</b> we learn it, <b>what</b> we learn, and <b>where</b> the project uses it.</p>
+    </div>
+    <button class="btn" type="button" id="btnExpandAll" aria-pressed="false">⇕ Expand all stages</button>
+  </div>
+
+  <div class="roadmap" id="roadmapList">
+
+    <!-- ===================== STAGE 1 · FOUNDATIONS ===================== -->
+    <div class="stage-divider reveal"><span class="sd-num">STAGE 1</span><span class="sd-name">Foundations</span><span class="sd-sec">sections 01 – 06</span></div>
+
+    <!-- 01 -->
+    <article class="stage reveal" id="s1" data-slide data-phase="foundation" data-nav="01 Azure Network">
+      <span class="stage-tag">FOUNDATIONS</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s1-more"><span class="stage-num">01</span><svg class="stage-ic" aria-hidden="true"><use href="#i-cloud" class="rough"/></svg><span class="stage-name">Azure Cloud &amp; Networking</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <p class="note">Before deploying applications, understand where they live and how they communicate.</p>
+      <ul class="chips">
+        <li>Azure fundamentals</li><li>Regions &amp; Zones</li><li>VNet</li><li>Subnets</li><li>CIDR</li><li>NSG</li><li>ASG</li><li>VNet Peering</li><li>NAT</li><li>Hub-spoke</li><li>Private Endpoints</li><li>Private DNS</li><li>Load Balancing</li><li>Virtual Machines</li><li>Azure Bastion</li>
+      </ul>
+      <div class="collapse" id="s1-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we learn it</h4><p>Every application needs a home. When an app "can't reach the database", the answer is almost always networking — subnets, NSGs, DNS or private endpoints.</p></div>
+        <div class="more what"><h4>What we learn</h4><p>Multi-subnet VNet for app, data and AKS · allow only app-subnet traffic to data · hub-spoke with a fixed outbound IP · storage reachable only privately · Linux VM through Bastion.</p></div>
+        <div class="more proj"><h4>Project</h4><p><b>Project 1</b> — Secure Azure network for an AI workload.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- 02 -->
+    <article class="stage reveal" id="s2" data-slide data-phase="foundation" data-nav="02 Identity">
+      <span class="stage-tag">FOUNDATIONS</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s2-more"><span class="stage-num">02</span><svg class="stage-ic" aria-hidden="true"><use href="#i-lock" class="rough"/></svg><span class="stage-name">Identity &amp; Access</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <div class="diagram-row">
+        <div>
+          <p class="note red">No passwords or keys in code. Ever.</p>
+          <ul class="chips"><li>Microsoft Entra ID</li><li>RBAC</li><li>Service Principals</li><li>Managed Identity</li><li>Key Vault</li></ul>
+        </div>
+        <ol class="flow flow--sm" data-flow="App / Pipeline@laptop > Microsoft Entra ID@user > ^RBAC (least privilege)@shield > *Managed Identity > Key Vault@lock"></ol>
+      </div>
+      <div class="collapse" id="s2-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we learn it</h4><p>Leaked credentials are one of the most common causes of cloud breaches. Identity decides who — and what — can touch every resource.</p></div>
+        <div class="more what"><h4>What we learn</h4><p>Users and groups · least-privilege roles · a service principal for pipelines · an app reading a secret with its managed identity · storing and referencing secrets in Key Vault.</p></div>
+        <div class="more proj"><h4>Project</h4><p>The keyless pattern every later project uses — pipelines, App Service and AKS pods all authenticate without stored secrets.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- 03 -->
+    <article class="stage stage--twist reveal" id="s3" data-slide data-phase="foundation" data-nav="03 AI Fundamentals">
+      <span class="stamp twist-stamp">THE FIRST BIG TWIST</span>
+      <span class="stage-tag">FOUNDATIONS</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s3-more"><span class="stage-num">03</span><svg class="stage-ic" aria-hidden="true"><use href="#i-brain" class="rough"/></svg><span class="stage-name">AI Fundamentals on Azure</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <div class="diagram-row">
+        <div>
+          <p class="sticky" style="font-size:1.55rem;margin:1rem 0 .4rem">We are not only learning DevOps. We are learning how modern AI applications are built.</p>
+          <ul class="chips">
+            <li>LLM</li><li>Tokens</li><li>Context</li><li>Prompt Engineering</li><li>Azure OpenAI</li><li>Microsoft Foundry</li><li>Embeddings</li><li>RAG</li><li>Azure AI Search</li><li>AI Security Basics</li>
+          </ul>
+        </div>
+        <ol class="flow" data-flow="User@user > AI Application@laptop > *LLM@brain > ^RAG@search > Company Knowledge@db"></ol>
+      </div>
+      <div class="collapse" id="s3-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we learn it</h4><p>Companies are shipping AI features inside normal applications. The engineer who builds, secures and operates them must understand how LLMs, prompts, embeddings and RAG actually work.</p></div>
+        <div class="more what"><h4>What we learn</h4><p>Count tokens and estimate cost · deploy chat and embedding models in Microsoft Foundry · build a prompt, break it, then harden it · index documents in Azure AI Search · RAG end to end.</p></div>
+        <div class="more proj"><h4>Project</h4><p><b>Project 2</b> — RAG chatbot on Azure OpenAI that answers with sources.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- AI TERMS -->
+    <div class="board terms-board wide reveal" id="terms" data-slide data-phase="foundation" data-nav="AI Terms">
+      <div class="terms-tools">
+        <div>
+          <p class="sec-kicker">vocabulary check ✔</p>
+          <h3>AI Terms You Must Understand</h3>
+        </div>
+        <button class="btn" type="button" id="btnTermsAll" aria-pressed="false">Open all cards</button>
+      </div>
+      <div class="terms" id="termsGrid">
+        <article class="term"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="t1"><svg class="term-ic" aria-hidden="true"><use href="#i-brain"/></svg><span class="term-name">LLM</span><span class="term-hint">open</span></button></h4>
+          <div class="collapse" id="t1"><div class="term-body"><p class="def"><b>Large Language Model</b> — a model trained on large amounts of data that can understand and generate language.</p><p class="ex"><b>Example:</b> GPT-style models answering questions or generating code.</p></div></div></article>
+
+        <article class="term"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="t2"><svg class="term-ic" aria-hidden="true"><use href="#i-chip"/></svg><span class="term-name">Token</span><span class="term-hint">open</span></button></h4>
+          <div class="collapse" id="t2"><div class="term-body"><p class="def">A unit of text processed by an LLM.</p><p class="ex"><b>Example:</b> A sentence is broken into smaller pieces called tokens — and token usage drives both cost and limits.</p></div></div></article>
+
+        <article class="term"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="t3"><svg class="term-ic" aria-hidden="true"><use href="#i-chat"/></svg><span class="term-name">Prompt</span><span class="term-hint">open</span></button></h4>
+          <div class="collapse" id="t3"><div class="term-body"><p class="def">The instruction or input given to an AI model.</p><p class="ex"><b>Example:</b> “Explain this Kubernetes error.”</p></div></div></article>
+
+        <article class="term"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="t4"><svg class="term-ic" aria-hidden="true"><use href="#i-book"/></svg><span class="term-name">Context Window</span><span class="term-hint">open</span></button></h4>
+          <div class="collapse" id="t4"><div class="term-body"><p class="def">The amount of information a model can consider in one interaction.</p><p class="ex"><b>Example:</b> Conversation history + retrieved documents + user question.</p></div></div></article>
+
+        <article class="term"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="t5"><svg class="term-ic" aria-hidden="true"><use href="#i-dots"/></svg><span class="term-name">Embeddings</span><span class="term-hint">open</span></button></h4>
+          <div class="collapse" id="t5"><div class="term-body"><p class="def">Numerical representations of text or other data that capture semantic meaning.</p><p class="ex"><b>Example:</b> Convert company documentation into vectors so similar information can be found.</p></div></div></article>
+
+        <article class="term"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="t6"><svg class="term-ic" aria-hidden="true"><use href="#i-search"/></svg><span class="term-name">Vector Search</span><span class="term-hint">open</span></button></h4>
+          <div class="collapse" id="t6"><div class="term-body"><p class="def">Searching for information based on semantic similarity rather than exact keyword matching.</p><p class="ex"><b>Example:</b> “pod keeps restarting” finds the runbook titled “CrashLoopBackOff troubleshooting”.</p></div></div></article>
+
+        <article class="term"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="t7"><svg class="term-ic" aria-hidden="true"><use href="#i-db"/></svg><span class="term-name">RAG</span><span class="term-hint">open</span></button></h4>
+          <div class="collapse" id="t7"><div class="term-body"><p class="def"><b>Retrieval-Augmented Generation</b> — retrieve relevant external information and provide it to the model before generating an answer.</p>
+            <ol class="flow flow--sm" data-flow="Question > Retrieve relevant documents > Add context > *LLM > ^Answer"></ol></div></div></article>
+
+        <article class="term"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="t8"><svg class="term-ic" aria-hidden="true"><use href="#i-layers"/></svg><span class="term-name">Foundation Model</span><span class="term-hint">open</span></button></h4>
+          <div class="collapse" id="t8"><div class="term-body"><p class="def">A general-purpose AI model that can be adapted or used for many tasks.</p><p class="ex"><b>Example:</b> The same model summarises logs, writes YAML and answers user questions — through Azure OpenAI or Amazon Bedrock.</p></div></div></article>
+
+        <article class="term"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="t9"><svg class="term-ic" aria-hidden="true"><use href="#i-robot"/></svg><span class="term-name">AI Agent</span><span class="term-hint">open</span></button></h4>
+          <div class="collapse" id="t9"><div class="term-body"><p class="def">An AI system that can reason through a task and use tools/actions to accomplish it.</p><p class="ex"><b>Example:</b> An agent reads an alert, queries logs, and drafts an RCA for a human to approve.</p></div></div></article>
+
+        <article class="term"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="t10"><svg class="term-ic" aria-hidden="true"><use href="#i-plug"/></svg><span class="term-name">MCP</span><span class="term-hint">open</span></button></h4>
+          <div class="collapse" id="t10"><div class="term-body"><p class="def"><b>Model Context Protocol</b> — a standard way for AI models/agents to interact with external tools and data sources.</p>
+            <ol class="flow flow--sm" data-flow="AI Agent@robot > *MCP@plug > Kubernetes / Logs / APIs / Tools"></ol></div></div></article>
+
+        <article class="term"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="t11"><svg class="term-ic" aria-hidden="true"><use href="#i-graph"/></svg><span class="term-name">AIOps</span><span class="term-hint">open</span></button></h4>
+          <div class="collapse" id="t11"><div class="term-body"><p class="def"><b>AI-Assisted Operations</b> — using AI to help analyse telemetry, identify incidents, assist troubleshooting and support operational decisions.</p><p class="ex"><b>Example:</b> Hundreds of alerts at 2 a.m. grouped into one incident with a suggested root cause.</p></div></div></article>
+
+        <article class="term"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="t12"><svg class="term-ic" aria-hidden="true"><use href="#i-shield"/></svg><span class="term-name">Guardrails</span><span class="term-hint">open</span></button></h4>
+          <div class="collapse" id="t12"><div class="term-body"><p class="def">Controls that constrain AI model behaviour and help reduce unsafe or unwanted outputs or actions.</p><p class="ex"><b>Example:</b> Content filters on Azure OpenAI, or Bedrock Guardrails blocking off-topic or unsafe answers.</p></div></div></article>
+
+        <article class="term"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="t13"><svg class="term-ic" aria-hidden="true"><use href="#i-eye"/></svg><span class="term-name">AI Observability</span><span class="term-hint">open</span></button></h4>
+          <div class="collapse" id="t13"><div class="term-body"><p class="def">Monitoring AI applications using metrics such as latency, token usage, errors, model behaviour and application telemetry.</p><p class="ex"><b>Example:</b> A dashboard tracking tokens per minute, cost per day and p95 latency of the AI endpoint.</p></div></div></article>
+      </div>
+    </div>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- 04 -->
+    <article class="stage reveal" id="s4" data-slide data-phase="foundation" data-nav="04 Linux">
+      <span class="stage-tag">FOUNDATIONS</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s4-more"><span class="stage-num">04</span><svg class="stage-ic" aria-hidden="true"><use href="#i-term" class="rough"/></svg><span class="stage-name">Linux for Cloud Engineers</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <p class="note">Applications run somewhere. Engineers need to understand the operating system behind them.</p>
+      <ul class="chips">
+        <li>Linux filesystem</li><li>Users &amp; permissions</li><li>Processes</li><li>systemd</li><li>Logs</li><li>journalctl</li><li>Networking commands</li><li>SSH</li><li>Shell scripting</li>
+      </ul>
+      <div class="collapse" id="s4-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we learn it</h4><p>Every VM, container and pipeline agent is Linux underneath. When production breaks, you debug it from a shell.</p></div>
+        <div class="more what"><h4>What we learn</h4><p>Analyse a large log file with grep/awk/sed · fix a permission error · run and debug a systemd service · call a REST API from the shell · write a health-check script.</p></div>
+        <div class="more proj"><h4>Project</h4><p><b>Project 3</b> — Linux + Python automation with an AI log summariser.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- 05 -->
+    <article class="stage reveal" id="s5" data-slide data-phase="foundation" data-nav="05 Git">
+      <span class="stage-tag">FOUNDATIONS</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s5-more"><span class="stage-num">05</span><svg class="stage-ic" aria-hidden="true"><use href="#i-git" class="rough"/></svg><span class="stage-name">Git, GitHub &amp; Azure Repos</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <div class="diagram-row">
+        <div>
+          <p class="note">Work like a modern engineering team — with secrets caught before they leak.</p>
+          <ul class="chips">
+            <li>Git</li><li>Branching</li><li>Merging</li><li>Pull Requests</li><li>Code Reviews</li><li>Branch Policies</li><li>GitHub</li><li>Azure Repos</li><li>GitHub Copilot</li><li>Secret scanning</li><li>Gitleaks</li>
+          </ul>
+        </div>
+        <ol class="flow flow--sm" data-flow="Branch@git > Commit > !Gitleaks check > Pull Request > Code Review@user > *main"></ol>
+      </div>
+      <div class="collapse" id="s5-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we learn it</h4><p>Every production change starts as a commit. Teams need history, review and protection of the main branch — and leaked keys must be stopped before they're pushed.</p></div>
+        <div class="more what"><h4>What we learn</h4><p>Commits, branching, rebase and conflicts · branch policies and PR reviews in Azure Repos · GitHub PRs, CODEOWNERS and Copilot · a leaked test key blocked before it reaches the repo.</p></div>
+        <div class="more proj"><h4>Project</h4><p>Every one of the 8 projects lives in Git, behind protected branches and secret scanning — and ends up in your GitHub portfolio.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- 06 -->
+    <article class="stage reveal" id="s6" data-slide data-phase="foundation" data-nav="06 Python">
+      <span class="stage-tag">FOUNDATIONS</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s6-more"><span class="stage-num">06</span><svg class="stage-ic" aria-hidden="true"><use href="#i-chat" class="rough"/></svg><span class="stage-name">Python for Cloud &amp; AI</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <div class="diagram-row">
+        <div>
+          <p class="note">Write the scripts that automate the cloud and call AI services.</p>
+          <ul class="chips"><li>Python basics</li><li>Files &amp; JSON</li><li>REST APIs</li><li>Virtual environments</li><li>Azure SDK</li><li>OpenAI SDK</li></ul>
+        </div>
+        <ol class="flow flow--sm" data-flow="Python script > Azure SDK@cloud > *OpenAI SDK@brain > ^Structured JSON"></ol>
+      </div>
+      <div class="collapse" id="s6-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we learn it</h4><p>Automation and AI tooling are written in Python. An engineer who can script turns repetitive work and AI calls into tools.</p></div>
+        <div class="more what"><h4>What we learn</h4><p>Read a JSON file and print a report · call an API with retries · list Azure resources from a script · call Azure OpenAI with Entra authentication and return structured JSON.</p></div>
+        <div class="more proj"><h4>Project</h4><p><b>Project 3</b> — Linux + Python automation with an AI log summariser.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- ===================== STAGE 2 · BUILD & SHIP AI ON AZURE ===================== -->
+    <div class="stage-divider reveal"><span class="sd-num">STAGE 2</span><span class="sd-name">Build &amp; Ship AI on Azure</span><span class="sd-sec">sections 07 – 09</span></div>
+
+    <!-- 07 -->
+    <article class="stage reveal" id="s7" data-slide data-phase="build" data-nav="07 DevSecOps">
+      <span class="stage-tag">BUILD &amp; SHIP AI</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s7-more"><span class="stage-num">07</span><svg class="stage-ic" aria-hidden="true"><use href="#i-pipe" class="rough"/></svg><span class="stage-name">Azure DevOps CI/CD → DevSecOps</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <p class="note red">Security is not a separate stage. Security is built into the pipeline.</p>
+      <ol class="flow flow--h" data-flow="Developer@user > Git@git > Build > Test > ^Security Scan@shield > !Quality Gate > Release > Dev > QA > *Production@rocket"></ol>
+      <ul class="chips">
+        <li>Azure Boards</li><li>Azure Pipelines</li><li>YAML</li><li>YAML Templates</li><li>Environments</li><li>Approvals</li><li>Workload Identity Federation</li><li>SonarQube</li><li>Dependency Scanning</li><li>OWASP ZAP</li><li>Quality Gates</li><li>Secret scanning</li>
+      </ul>
+      <div class="collapse" id="s7-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we learn it</h4><p>Manual builds and deployments are slow, inconsistent and risky. A pipeline makes every change built, tested, scanned and approved the same way.</p></div>
+        <div class="more what"><h4>What we learn</h4><p>CI build on every pull request · keyless connection to Azure (workload identity federation) · Dev → QA → Prod with approval · build fails on the quality gate · ZAP report against QA.</p></div>
+        <div class="more proj"><h4>Project</h4><p><b>Project 4</b> — the DevSecOps pipeline that ships the AI web app to Dev, QA and Prod.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- 08 — the first big project -->
+    <article class="stage stage--project wide tape reveal" id="s8" data-slide data-phase="build" data-nav="08 ★ AI App">
+      <span class="stamp proj-stamp">THE FIRST BIG PROJECT</span>
+      <span class="stage-tag">BUILD &amp; SHIP AI</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s8-more"><span class="stage-num">08</span><svg class="stage-ic" aria-hidden="true"><use href="#i-laptop" class="rough"/></svg><span class="stage-name">AI Application Engineering — Build an AI Application</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <div class="project-grid">
+        <ol class="flow" data-flow=".NET Application@laptop > *Azure OpenAI@brain > ^RAG@search > Azure AI Search@db > App Service@cloud > !DevSecOps Pipeline@shield > *Dev / QA / Prod@rocket"></ol>
+        <div>
+          <p class="project-msg">Here we stop learning theory and <span class="hl">start building.</span></p>
+          <p>Everything from the foundations comes together in one real application: the network it lives in, the identity it uses, the AI model it calls, the company knowledge it retrieves with RAG — and the secure pipeline that ships it.</p>
+          <p class="note">AI is not a separate subject. It is part of application engineering.</p>
+          <ul class="chips"><li>.NET</li><li>Azure OpenAI SDK</li><li>RAG in Applications</li><li>Keyless Access</li><li>App Service</li><li>Deployment Slots</li><li>Key Vault References</li></ul>
+        </div>
+      </div>
+      <div class="collapse" id="s8-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we learn it</h4><p>Knowing AI concepts isn't enough — companies need engineers who can put AI inside a real application and run it safely in three environments.</p></div>
+        <div class="more what"><h4>What we learn</h4><p>Keyless AI chat with managed identity and streaming · answers grounded in the app's own data · App Service with Key Vault references and VNet integration · zero-downtime release with slot swap.</p></div>
+        <div class="more proj"><h4>Project</h4><p><b>Project 4</b> — AI web app with a DevSecOps pipeline: one commit reaches Dev, QA and Prod.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- 09 -->
+    <article class="stage reveal" id="s9" data-slide data-phase="build" data-nav="09 Terraform">
+      <span class="stage-tag">BUILD &amp; SHIP AI</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s9-more"><span class="stage-num">09</span><svg class="stage-ic" aria-hidden="true"><use href="#i-blocks" class="rough"/></svg><span class="stage-name">Infrastructure as Code (Terraform)</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <div class="diagram-row">
+        <div>
+          <p class="note red">If infrastructure cannot be reproduced, it is not truly automated.</p>
+          <ul class="chips">
+            <li>Terraform</li><li>Providers</li><li>Resources</li><li>Variables</li><li>Outputs</li><li>State</li><li>Remote State</li><li>Modules</li><li>Import</li><li>Drift</li><li>Pipeline automation</li><li>Checkov</li>
+          </ul>
+        </div>
+        <div>
+          <ol class="flow flow--sm" data-flow="~Manual Cloud Clicking ❌"></ol>
+          <ol class="flow" data-flow="*Terraform@blocks > VNet@net > ^Security@shield > Application Infrastructure@server > AI Infrastructure@brain > Dev / QA / Prod"></ol>
+        </div>
+      </div>
+      <div class="collapse" id="s9-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we learn it</h4><p>Portal clicks can't be reviewed, repeated or rolled back. Code can — and three identical environments are impossible by hand.</p></div>
+        <div class="more what"><h4>What we learn</h4><p>Remote state in Azure Storage with locking · reusable modules for network, App Service, Key Vault, Azure OpenAI and AI Search · same code, three environments · plan on PR, apply after approval · fix Checkov findings.</p></div>
+        <div class="more proj"><h4>Project</h4><p><b>Project 5</b> — the complete Azure AI stack in Terraform.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- INTEGRATION -->
+    <div class="board integration wide reveal" id="integration" data-slide data-phase="build" data-nav="Integration">
+      <p class="sec-kicker">full Azure integration</p>
+      <h3>Now everything starts connecting.</h3>
+      <ol class="flow flow--h" data-flow="Git@git > Azure DevOps@pipe > Terraform@blocks > Azure Infrastructure@cloud > *AI Application@brain > ^Security@shield > Release > *Production@rocket"></ol>
+      <p class="sticky" style="margin-top:1rem">This is where individual tools become an engineering system.</p>
+    </div>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- ===================== STAGE 3 · CONTAINERS & KUBERNETES ===================== -->
+    <div class="stage-divider reveal"><span class="sd-num">STAGE 3</span><span class="sd-name">Containers &amp; Kubernetes</span><span class="sd-sec">sections 10 – 11</span></div>
+
+    <!-- 10 -->
+    <article class="stage reveal" id="s10" data-slide data-phase="ship" data-nav="10 Docker">
+      <span class="stage-tag">CONTAINERS &amp; K8S</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s10-more"><span class="stage-num">10</span><svg class="stage-ic" aria-hidden="true"><use href="#i-container" class="rough"/></svg><span class="stage-name">Docker — Package the Application</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <div class="diagram-row">
+        <div>
+          <p class="note">“It works on my machine” ends here.</p>
+          <ul class="chips">
+            <li>Docker</li><li>Images</li><li>Layers</li><li>Multi-stage Dockerfiles</li><li>Custom images</li><li>Networking</li><li>Volumes</li><li>Azure Container Registry</li><li>Trivy</li><li>Image Signing</li>
+          </ul>
+        </div>
+        <ol class="flow" data-flow="Application@laptop > Dockerfile > *Image@container > Registry@db > ^Container"></ol>
+      </div>
+      <div class="collapse" id="s10-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we learn it</h4><p>Different machines, different library versions, different results. An image packages the app and its dependencies into one immutable, portable unit.</p></div>
+        <div class="more what"><h4>What we learn</h4><p>Run, inspect and debug containers · containerise the AI app · connect an app container to a database container · push to ACR with tags and digests · build fails on critical vulnerabilities.</p></div>
+        <div class="more proj"><h4>Project</h4><p><b>Project 6</b> — small, non-root, scanned and signed images of the AI app in ACR.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- 11 -->
+    <article class="stage reveal" id="s11" data-slide data-phase="ship" data-nav="11 Kubernetes">
+      <span class="stage-tag">CONTAINERS &amp; K8S</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s11-more"><span class="stage-num">11</span><svg class="stage-ic" aria-hidden="true"><use href="#i-k8s" class="rough"/></svg><span class="stage-name">Kubernetes &amp; AKS — Now Things Get Serious</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <div class="diagram-row">
+        <svg class="drawing" viewBox="0 0 660 340" role="img" aria-label="Sketch: users reach an Ingress, which routes to a Service, which balances traffic across pods running on two node pools inside an AKS cluster with a control plane.">
+          <g class="sk rough">
+            <rect class="dash" x="118" y="12" width="534" height="316" rx="24"/>
+            <rect class="fy" x="268" y="52" width="118" height="46" rx="10"/>
+            <rect class="fw" x="132" y="146" width="98" height="48" rx="10"/>
+            <rect class="fb" x="264" y="146" width="98" height="48" rx="10"/>
+            <rect class="fw" x="404" y="34" width="232" height="128" rx="14"/>
+            <rect class="fw" x="404" y="184" width="232" height="128" rx="14"/>
+            <circle class="pod fb" cx="452" cy="116" r="23"/><circle class="pod fb" cx="520" cy="116" r="23"/><circle class="pod fb" cx="588" cy="116" r="23"/>
+            <circle class="pod fb" cx="452" cy="266" r="23"/><circle class="pod fb" cx="520" cy="266" r="23"/><circle class="pod fr" cx="588" cy="266" r="23"/>
+            <path d="M68 170 L126 170" marker-end="url(#ah)"/>
+            <path d="M230 170 L258 170" marker-end="url(#ah)"/>
+            <path d="M362 162 C 390 150, 400 126, 424 118" marker-end="url(#ah)"/>
+            <path d="M362 178 C 390 190, 400 250, 424 262" marker-end="url(#ah)"/>
+            <path d="M327 98 L 318 142" stroke-dasharray="4 5"/>
+            <rect class="fy" x="146" y="232" width="138" height="38" rx="4" transform="rotate(-3 215 251)"/>
+          </g>
+          <use href="#i-user" x="10" y="138" width="58" height="58"/>
+          <text x="40" y="216">Users</text>
+          <text x="142" y="40" class="b l">AKS cluster</text>
+          <text x="327" y="81" class="s" style="font-size:17px;fill:#1c1f26">control plane</text>
+          <text x="181" y="176">Ingress</text>
+          <text x="313" y="176" class="b">Service</text>
+          <text x="520" y="62" class="s">node pool A</text>
+          <text x="520" y="212" class="s">node pool B</text>
+          <text x="452" y="122" class="s" style="font-size:14px">pod</text><text x="520" y="122" class="s" style="font-size:14px">pod</text><text x="588" y="122" class="s" style="font-size:14px">pod</text>
+          <text x="452" y="272" class="s" style="font-size:14px">pod</text><text x="520" y="272" class="s" style="font-size:14px">pod</text><text x="588" y="272" class="s r" style="font-size:14px">+HPA</text>
+          <text x="215" y="257" style="font-size:17px">ConfigMap · Secret</text>
+          <text x="142" y="312" class="s l">RBAC · Network Policies · Probes · Helm</text>
+        </svg>
+        <ol class="flow" data-flow="Docker Image@container > *Kubernetes@k8s > Pods > Service > Ingress > ^Users@user"></ol>
+      </div>
+      <ul class="chips">
+        <li>kubectl &amp; YAML</li><li>Pod</li><li>Labels &amp; Selectors</li><li>ReplicaSet</li><li>Deployment</li><li>Deployment Strategies</li><li>Service</li><li>Ingress</li><li>ConfigMap</li><li>Secret</li><li>Namespaces &amp; Quotas</li><li>PV/PVC</li><li>StatefulSet</li><li>DaemonSet</li><li>Jobs</li><li>CronJobs</li><li>Probes</li><li>HPA</li><li>RBAC</li><li>Network Policies</li><li>Affinity</li><li>Taints &amp; Tolerations</li><li>Node Pools</li><li>Workload Identity</li><li>Helm</li><li>Argo CD</li><li>Cluster Upgrades</li><li>Troubleshooting</li>
+      </ul>
+
+      <div class="gitops-zoom">
+        <p class="sec-kicker">zoom in · inside section 11</p>
+        <h4 class="hand">Argo CD — Git Becomes the Source of Truth</h4>
+        <div class="diagram-row">
+          <p class="note">Instead of manually changing the cluster, Git controls the desired state.</p>
+          <ol class="flow flow--h flow--sm" data-why data-flow="Developer@user > Git@git > *Argo CD@loop > Kubernetes@k8s > ^Application@laptop"></ol>
+        </div>
+      </div>
+
+      <div class="collapse" id="s11-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we learn it</h4><p>One container is easy. Hundreds across many machines — with restarts, scaling, rollouts, networking and access control — need an orchestrator. GitOps keeps it all auditable.</p></div>
+        <div class="more what"><h4>What we learn</h4><p>Bad rollout and rollback; blue-green switch · app on a hostname with HTTPS · autoscale under load · lock down pod-to-pod traffic · pods call Azure OpenAI with no secrets · Argo CD keeps the cluster in sync · break-and-fix (CrashLoopBackOff, ImagePullBackOff, Pending).</p></div>
+        <div class="more proj"><h4>Project</h4><p><b>Project 6</b> — containerised AI app on AKS with Helm, delivered by Argo CD.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- MULTI-STACK -->
+    <article class="stage wide reveal" id="stacks" data-slide data-phase="ship" data-nav="Multi-Stack">
+      <span class="stage-tag">CONTAINERS &amp; K8S</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="stacks-more"><span class="stage-num">+</span><svg class="stage-ic" aria-hidden="true"><use href="#i-layers" class="rough"/></svg><span class="stage-name">Real Companies Don't Use One Language</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <svg class="drawing" viewBox="0 0 640 150" role="img" aria-label="Java with Maven, .NET, Python and Node.js applications all converge into one common pipeline.">
+        <g class="sk rough">
+          <rect class="fw" x="12" y="8" width="136" height="46" rx="10"/>
+          <rect class="fb" x="172" y="8" width="136" height="46" rx="10"/>
+          <rect class="fy" x="332" y="8" width="136" height="46" rx="10"/>
+          <rect class="fr" x="492" y="8" width="136" height="46" rx="10"/>
+          <path d="M80 54 C 80 110, 316 92, 318 140" marker-end="url(#ah)"/>
+          <path d="M240 54 C 240 104, 318 104, 319 140"/>
+          <path d="M400 54 C 400 104, 322 104, 321 140"/>
+          <path d="M560 54 C 560 110, 324 92, 322 140" marker-end="url(#ah)"/>
+        </g>
+        <text x="80" y="38">Java + Maven</text>
+        <text x="240" y="38" class="b">.NET</text>
+        <text x="400" y="38">Python</text>
+        <text x="560" y="38" class="r">Node.js</text>
+      </svg>
+      <ol class="flow" data-flow="^CI/CD@pipe > Security@shield > Docker@container > Kubernetes@k8s > *GitOps@loop"></ol>
+      <ul class="chips" style="justify-content:center"><li>Java + Maven</li><li>.NET</li><li>Python</li><li>Node.js</li></ul>
+      <p class="note center">The engineering principles stay the same even when the application stack changes.</p>
+      <div class="collapse" id="stacks-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we learn it</h4><p>Real companies run Java, .NET, Python and Node.js side by side. A production engineer builds one platform that serves them all.</p></div>
+        <div class="more what"><h4>What we learn</h4><p>Build, test and package each stack — Maven for Java, .NET, Python, Node.js — and push them all through the same security → Docker → Kubernetes → GitOps path.</p></div>
+        <div class="more proj"><h4>Project</h4><p><b>Project 7</b> — a microservices AI platform: four stacks, one pipeline pattern, one cluster, one GitOps flow.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- SECURITY AT EVERY STAGE -->
+    <div class="board wide reveal" id="secgates" data-slide data-phase="ship" data-nav="Security Gates">
+      <p class="sec-kicker">DevSecOps · security built into every stage</p>
+      <h3 class="hand" style="font-size:clamp(2rem,4.6vw,3rem);margin:0;line-height:1">Security isn't a chapter here — it's a gate at every step.</h3>
+      <div class="sec-grid">
+        <div class="sec-box"><svg aria-hidden="true"><use href="#i-git"/></svg><h4>Code &amp; Git</h4><p>Gitleaks · GitHub secret scanning · push protection</p></div>
+        <div class="sec-box"><svg aria-hidden="true"><use href="#i-pipe"/></svg><h4>CI/CD</h4><p>SonarQube (SAST) · dependency scanning (SCA) · OWASP ZAP (DAST)</p></div>
+        <div class="sec-box"><svg aria-hidden="true"><use href="#i-blocks"/></svg><h4>Infrastructure as Code</h4><p>Checkov · reviewed Terraform plans · approval gates</p></div>
+        <div class="sec-box"><svg aria-hidden="true"><use href="#i-container"/></svg><h4>Containers</h4><p>Trivy image scanning · image signing</p></div>
+        <div class="sec-box"><svg aria-hidden="true"><use href="#i-k8s"/></svg><h4>Kubernetes &amp; Cloud</h4><p>RBAC · Network Policies · Pod Security · keyless Workload &amp; Pod Identity</p></div>
+        <div class="sec-box"><svg aria-hidden="true"><use href="#i-brain"/></svg><h4>AI Applications</h4><p>Prompt-injection defence · content filters · Bedrock Guardrails · agent permissions</p></div>
+      </div>
+    </div>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- ===================== STAGE 4 · OPERATE ===================== -->
+    <div class="stage-divider reveal"><span class="sd-num">STAGE 4</span><span class="sd-name">Operate: Observability → AIOps → SRE</span><span class="sd-sec">sections 12 – 14</span></div>
+
+    <!-- 12 -->
+    <article class="stage reveal" id="s12" data-slide data-phase="run" data-nav="12 Observability">
+      <span class="stage-tag">OPERATE</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s12-more"><span class="stage-num">12</span><svg class="stage-ic" aria-hidden="true"><use href="#i-graph" class="rough"/></svg><span class="stage-name">Production Is Not Done When Deployment Is Done.</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <div class="diagram-row">
+        <div>
+          <ol class="flow" data-flow="Application@laptop > *Metrics + Logs + Traces > ^Observability@eye"></ol>
+          <ul class="chips">
+            <li>Azure Monitor</li><li>Application Insights</li><li>Container Insights</li><li>Log Analytics &amp; KQL</li><li>Prometheus</li><li>Grafana</li><li>OpenTelemetry</li><li>ELK Stack</li><li>Dynatrace</li><li>Datadog</li><li>Splunk</li><li>AWS CloudWatch</li><li>AI Token &amp; Latency Metrics</li>
+          </ul>
+        </div>
+        <div class="dash" role="img" aria-label="Sample production dashboard with bars for CPU, memory, latency, errors, requests and AI tokens.">
+          <div class="dash-top"><span>prod · ai-app dashboard</span><span class="live"><i></i>LIVE</span></div>
+          <div class="bar-row"><span>CPU</span><span class="bar"><i style="--w:64%"></i></span><span class="v">64%</span></div>
+          <div class="bar-row"><span>Memory</span><span class="bar"><i style="--w:48%"></i></span><span class="v">48%</span></div>
+          <div class="bar-row"><span>Latency</span><span class="bar"><i style="--w:74%"></i></span><span class="v">p95</span></div>
+          <div class="bar-row"><span>Errors</span><span class="bar err"><i style="--w:18%"></i></span><span class="v">0.4%</span></div>
+          <div class="bar-row"><span>Requests</span><span class="bar"><i style="--w:86%"></i></span><span class="v">rps</span></div>
+          <div class="bar-row"><span>AI Tokens</span><span class="bar tok"><i style="--w:56%"></i></span><span class="v">/min</span></div>
+          <svg class="spark" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true"><path class="alert-line" d="M0 14 H300"/><path d="M0 46 L20 42 L40 44 L60 36 L80 40 L100 30 L120 34 L140 26 L160 32 L180 22 L200 28 L220 10 L240 24 L260 20 L280 26 L300 18"/></svg>
+        </div>
+      </div>
+      <div class="collapse" id="s12-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we learn it</h4><p>You can't fix what you can't see. Deployment is the beginning of production, not the end of the project.</p></div>
+        <div class="more what"><h4>What we learn</h4><p>Query app and cluster logs with KQL · Prometheus + Grafana dashboard for requests, errors and latency · Dynatrace finds an injected slowdown · OpenTelemetry instrumentation · logs in ELK and Splunk · Datadog and CloudWatch views · track AI tokens per minute and cost per day.</p></div>
+        <div class="more proj"><h4>Project</h4><p><b>Project 7</b> — microservices AI platform with observability, AIOps &amp; SRE.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- 13 -->
+    <article class="stage stage--alert reveal" id="s13" data-slide data-phase="run" data-nav="13 AIOps">
+      <span class="stage-tag">OPERATE</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s13-more"><span class="stage-num">13</span><svg class="stage-ic" aria-hidden="true" style="color:var(--red)"><use href="#i-robot" class="rough"/></svg><span class="stage-name">AIOps — What If AI Helps Us Operate the Application?</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <span class="siren"><span class="dot"></span>ALERT · 02:13 · error rate rising</span>
+      <ol class="flow flow--h" data-flow="Application@laptop > Logs + Metrics + Traces@graph > !Alert@alert > ^AI Agent@robot > Analyse@search > Incident Triage > RCA > *Human Approval@user > Action@gear"></ol>
+      <ul class="chips">
+        <li>AI Log Analysis</li><li>Incident Triage</li><li>AI-Assisted RCA</li><li>AIOps Agents</li><li>MCP Servers</li><li>Dynatrace Davis AI</li><li>GitHub Copilot</li><li>AI for Terraform</li><li>AI for YAML</li><li>Agent Security</li>
+      </ul>
+      <p class="note red" style="font-size:1.75rem">AI is no longer only inside the application. AI can also help operate the application.</p>
+      <div class="collapse" id="s13-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we learn it</h4><p>Modern systems produce more telemetry than humans can read during an incident. AI can correlate signals, triage and suggest root causes — humans stay in control.</p></div>
+        <div class="more what"><h4>What we learn</h4><p>Summarise recent errors in plain English · an agent posts a triage summary to Teams/Slack · agent drafts an RCA the team reviews · agent queries the cluster and logs through MCP · compare with Davis AI · define the agent's permission boundary.</p></div>
+        <div class="more proj"><h4>Project</h4><p><b>Project 7</b> — an AI agent that analyses alerts and logs, triages incidents and drafts RCAs, with a human approving every action.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- 14 -->
+    <article class="stage reveal" id="s14" data-slide data-phase="improve" data-nav="14 SRE">
+      <span class="stage-tag">OPERATE</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s14-more"><span class="stage-num">14</span><svg class="stage-ic" aria-hidden="true"><use href="#i-target" class="rough"/></svg><span class="stage-name">Site Reliability Engineering</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <div class="diagram-row">
+        <div>
+          <p class="sticky" style="margin:1rem 0">DevOps helps us deliver.<br>SRE helps us keep the system reliable.</p>
+          <ul class="chips"><li>SRE</li><li>SLI</li><li>SLO</li><li>SLA</li><li>Error Budget</li><li>Burn Rate</li><li>Incident Management</li><li>On-Call</li><li>Postmortem</li><li>Chaos Engineering</li></ul>
+        </div>
+        <ol class="flow" data-flow="SLI > *SLO@target > SLA > ^Error Budget > !Burn Rate > Incident Management@alert > Postmortem@book > Chaos Engineering"></ol>
+      </div>
+      <div class="collapse" id="s14-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we learn it</h4><p>Shipping fast means nothing if users can't rely on the system. SRE turns "reliable" into numbers the whole team can act on.</p></div>
+        <div class="more what"><h4>What we learn</h4><p>Write SLOs for the platform (including AI-specific SLIs) · burn-rate alerts for latency and failed AI calls · run a live incident with an incident commander · write a blameless postmortem · game day with Azure Chaos Studio.</p></div>
+        <div class="more proj"><h4>Project</h4><p><b>Project 7</b> — reliability targets, alerts and an incident practice for a production AI platform.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- ===================== STAGE 5 · AWS ===================== -->
+    <div class="stage-divider reveal"><span class="sd-num">STAGE 5</span><span class="sd-name">AWS — the same engineering, another cloud</span><span class="sd-sec">sections 15 – 17 · ↺ the cycle repeats</span></div>
+
+    <!-- 15 -->
+    <article class="stage reveal" id="s15" data-slide data-phase="ship" data-nav="15 AWS + Bedrock">
+      <span class="stage-tag">AWS</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s15-more"><span class="stage-num">15</span><svg class="stage-ic" aria-hidden="true"><use href="#i-cloud" class="rough"/></svg><span class="stage-name">AWS Foundations &amp; Amazon Bedrock</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <p class="note">Now take the engineering mindset to AWS — mapped to the Azure skills you already have.</p>
+      <p class="sub-h">Foundations on AWS</p>
+      <ol class="flow flow--h flow--sm" data-why data-flow="*AWS@cloud > IAM@lock > VPC@net > Security Groups@shield > NAT Gateway > EC2@server > Route 53"></ol>
+      <p class="sub-h">Then AI on AWS</p>
+      <ol class="flow flow--h flow--sm" data-why data-flow="*Amazon Bedrock@brain > Knowledge Bases@db > ^Guardrails@shield > AI Application@laptop"></ol>
+      <div class="collapse" id="s15-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we learn it</h4><p>Companies are multi-cloud. Mapping VNet → VPC, NSG → Security Groups, Azure OpenAI → Bedrock proves cloud-agnostic engineering thinking.</p></div>
+        <div class="more what"><h4>What we learn</h4><p>Least-privilege IAM role for pipelines · a VPC network for the app · launch and connect to EC2 · DNS with Route 53 · run the assistant prompt on Bedrock · switch the app's AI provider to Bedrock · grounded answers with guardrails.</p></div>
+        <div class="more proj"><h4>Project</h4><p><b>Project 8</b> — AI application on AWS with Bedrock &amp; EKS.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- 16 -->
+    <article class="stage reveal" id="s16" data-slide data-phase="ship" data-nav="16 GitHub Actions">
+      <span class="stage-tag">AWS</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s16-more"><span class="stage-num">16</span><svg class="stage-ic" aria-hidden="true"><use href="#i-pipe" class="rough"/></svg><span class="stage-name">GitHub Actions &amp; Terraform on AWS</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <div class="diagram-row">
+        <div>
+          <p class="note">Same engineering, different CI/CD platform.</p>
+          <ul class="chips"><li>Workflows</li><li>Reusable workflows</li><li>OIDC</li><li>Environments</li><li>CodeQL</li><li>SonarQube</li><li>Trivy</li><li>Gitleaks</li><li>Terraform on AWS</li></ul>
+        </div>
+        <ol class="flow" data-flow="GitHub@git > *GitHub Actions@pipe > ^Security Gates@shield > Terraform@blocks > AWS@cloud > Application@laptop"></ol>
+      </div>
+      <div class="collapse" id="s16-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we learn it</h4><p>Many teams use GitHub Actions. Rebuilding the same secure pipeline on a second platform proves you understand the concepts, not just one tool's UI.</p></div>
+        <div class="more what"><h4>What we learn</h4><p>Build on every pull request · no AWS keys stored in GitHub (OIDC) · merge blocked by a failing gate (CodeQL, SonarQube, Trivy, Gitleaks) · AWS infrastructure from Terraform with an S3 backend.</p></div>
+        <div class="more proj"><h4>Project</h4><p><b>Project 8</b> — keyless pipelines that ship to AWS with the same security gates.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- 17 -->
+    <article class="stage reveal" id="s17" data-slide data-phase="ship" data-nav="17 EKS">
+      <span class="stage-tag">AWS</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s17-more"><span class="stage-num">17</span><svg class="stage-ic" aria-hidden="true"><use href="#i-k8s" class="rough"/></svg><span class="stage-name">EKS &amp; AI Application Delivery</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <div class="diagram-row">
+        <div>
+          <ul class="chips"><li>ECR</li><li>EKS</li><li>Load Balancer Controller</li><li>EKS Pod Identity</li><li>Helm</li><li>Argo CD</li><li>CloudWatch</li><li>Dynatrace</li><li>Cost &amp; Governance</li></ul>
+          <p class="sticky" style="margin-top:.6rem">Cloud changes.<br>Engineering principles don't.</p>
+        </div>
+        <ol class="flow" data-why data-flow="ECR@db > EKS@k8s > Helm + Argo CD@loop > *AI Application@brain > Amazon Bedrock > ^CloudWatch + Dynatrace@graph"></ol>
+      </div>
+      <div class="collapse" id="s17-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we learn it</h4><p>The same charts, the same GitOps, the same observability — on a different cloud. This is what "portable engineering skills" actually looks like.</p></div>
+        <div class="more what"><h4>What we learn</h4><p>Connect to the cluster · app on a public URL via the Load Balancer Controller · pods call Bedrock with no secrets (Pod Identity) · same Helm charts deployed by Argo CD · monitor with CloudWatch and Dynatrace.</p></div>
+        <div class="more proj"><h4>Project</h4><p><b>Project 8</b> — the AI application live on EKS, powered by Bedrock.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- ===================== CAPSTONE & CAREER ===================== -->
+    <div class="stage-divider reveal"><span class="sd-num">FINALE</span><span class="sd-name">Capstone &amp; Career</span><span class="sd-sec">sections 18 – 19</span></div>
+
+    <!-- 18 -->
+    <article class="stage stage--project wide reveal" id="s18" data-slide data-phase="improve" data-nav="18 Capstone">
+      <span class="stamp proj-stamp">8 PROJECTS + CAPSTONE</span>
+      <span class="stage-tag">CAPSTONE</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s18-more"><span class="stage-num">18</span><svg class="stage-ic" aria-hidden="true"><use href="#i-rocket" class="rough"/></svg><span class="stage-name">Capstone — an End-to-End AI Platform on Azure &amp; AWS</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <p class="note">Every stage ends in a working project on your GitHub.</p>
+      <ol class="proj-list">
+        <li><span class="pn">1</span>Secure Azure network for an AI workload <small>· 01</small></li>
+        <li><span class="pn">2</span>RAG chatbot on Azure OpenAI <small>· 03</small></li>
+        <li><span class="pn">3</span>Linux + Python automation with an AI log summariser <small>· 04, 06</small></li>
+        <li><span class="pn">4</span>AI web app with a DevSecOps pipeline, Dev → QA → Prod <small>· 07, 08</small></li>
+        <li><span class="pn">5</span>Complete Azure AI stack in Terraform <small>· 09</small></li>
+        <li><span class="pn">6</span>Containerised AI app on AKS with Helm <small>· 10, 11</small></li>
+        <li><span class="pn">7</span>Microservices AI platform with observability, AIOps &amp; SRE <small>· 12 – 14</small></li>
+        <li><span class="pn">8</span>AI application on AWS with Bedrock &amp; EKS <small>· 15 – 17</small></li>
+      </ol>
+      <div class="collapse" id="s18-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we do it</h4><p>Interviewers trust what you have built and operated end to end — not a list of tools.</p></div>
+        <div class="more what"><h4>What we build</h4><p>An end-to-end AI platform built, secured and operated on Azure and AWS, using every stage of the journey.</p></div>
+        <div class="more proj"><h4>Project</h4><p>The capstone application — e-commerce, banking or your own idea — is chosen with you after the Foundations stage.</p></div>
+      </div></div></div>
+    </article>
+    <div class="connector" aria-hidden="true"></div>
+
+    <!-- 19 -->
+    <article class="stage reveal" id="s19" data-slide data-phase="improve" data-nav="19 Career">
+      <span class="stage-tag">CAREER</span>
+      <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="s19-more"><span class="stage-num">19</span><svg class="stage-ic" aria-hidden="true"><use href="#i-user" class="rough"/></svg><span class="stage-name">Career &amp; Interview Preparation</span><span class="stage-plus"><span class="t">why · what · project </span><span class="chev">▾</span></span></button></h3>
+      <ul class="chips"><li>Resume &amp; LinkedIn</li><li>GitHub Portfolio Review</li><li>Mock Interviews</li><li>Scenario-Based Questions</li><li>Architecture Discussions</li><li>Jenkins (recorded)</li><li>Ansible (recorded)</li></ul>
+      <p class="note">Present your work. Handle technical, scenario and design interviews. <a href="#interview">See how ↓</a></p>
+      <div class="collapse" id="s19-more"><div><div class="more-grid">
+        <div class="more why"><h4>Why we do it</h4><p>Good engineers still fail interviews when they can't explain what they built. We practise explaining it.</p></div>
+        <div class="more what"><h4>What we practise</h4><p>Resume, LinkedIn and GitHub portfolio review · mock interviews · scenario-based questions · architecture discussions.</p></div>
+        <div class="more proj"><h4>Project</h4><p>Your 8 projects and capstone become the stories you tell in the interview.</p></div>
+      </div></div></div>
+    </article>
+  </div>
+</section>
+
+
+<!-- ============ THE JOURNEY ============ -->
+<section class="journey" id="journey" data-slide data-phase="improve" data-nav="★ The Journey">
+  <p class="sec-kicker">everything, end to end</p>
+  <h2 class="sec-title"><span class="scribble red">THE JOURNEY</span></h2>
+  <div class="board journey-board tape reveal">
+    <div class="journey-controls">
+      <button class="btn primary" type="button" id="btnPlay">▶ Play the journey</button>
+      <button class="btn" type="button" id="btnReset">↺ Reset</button>
+    </div>
+    <p class="journey-caption" id="journeyCaption" aria-live="polite">Press play — watch one change travel from a developer's laptop to production.</p>
+    <div class="journey-map" id="journeyMap"></div>
+    <div class="under">
+      <span class="sticky">☁ Azure + AWS</span>
+      <span class="sticky">.NET + Java + Python + Node.js</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ INTERVIEW ============ -->
+<section id="interview" data-slide data-phase="improve" data-nav="Interview">
+  <p class="sec-kicker">what you can say in an interview</p>
+  <div class="say-grid">
+    <div class="say bad reveal">
+      <h3 class="red">Don't Say This…</h3>
+      <div class="board"><blockquote><span class="strike">“I know Docker, Kubernetes, Terraform and Azure.”</span></blockquote></div>
+    </div>
+    <div class="say good reveal">
+      <h3 class="blue">Say This…</h3>
+      <div class="board"><blockquote>“I <mark>built and deployed an AI application</mark>, <mark>integrated RAG</mark>, <mark>automated its infrastructure</mark> using Terraform, implemented <mark>DevSecOps CI/CD</mark>, containerized it with Docker, deployed it on Kubernetes using <mark>GitOps</mark>, implemented <mark>observability</mark>, and used <mark>AI-assisted operations</mark> for incident analysis.”</blockquote></div>
+    </div>
+  </div>
+  <p class="keyline reveal"><span class="sticky" style="font-size:clamp(1.8rem,4vw,2.6rem)">Tools are keywords. Projects demonstrate engineering.</span></p>
+</section>
+
+<!-- ============ GOAL ============ -->
+<section id="goal" data-slide data-phase="improve" data-nav="Our Goal">
+  <div class="board tape goal reveal">
+    <p class="sec-kicker">the career message</p>
+    <h2 class="sec-title">Our Goal</h2>
+    <div class="goal-grid">
+      <div>
+        <p class="hand" style="font-size:1.7rem;margin:0 0 .4rem">Not:</p>
+        <ul class="not-list">
+          <li><span class="x">❌</span><span class="strike">Kubernetes Engineer only</span></li>
+          <li><span class="x">❌</span><span class="strike">Terraform Engineer only</span></li>
+          <li><span class="x">❌</span><span class="strike">Azure Engineer only</span></li>
+          <li><span class="x">❌</span><span class="strike">AWS Engineer only</span></li>
+        </ul>
+      </div>
+      <div>
+        <p class="hand" style="font-size:1.7rem;margin:0">Instead:</p>
+        <p class="prod-eng"><span class="tick">✅</span> <span class="hl">Production Engineer</span></p>
+        <p style="margin:0">Who can:</p>
+        <div class="verbs">
+          <span class="verb" style="--i:0;--rot:-2deg">BUILD</span><span class="verb" style="--i:1;--rot:1deg">SECURE</span><span class="verb" style="--i:2;--rot:-1deg">AUTOMATE</span><span class="verb" style="--i:3;--rot:2deg">DEPLOY</span><span class="verb" style="--i:4;--rot:-2deg">OBSERVE</span><span class="verb" style="--i:5;--rot:1deg">OPERATE</span><span class="verb" style="--i:6;--rot:-1.5deg">IMPROVE</span>
+        </div>
+        <p style="margin:0">And who can work with:</p>
+        <p class="combo">CLOUD + DEVSECOPS + AI + AIOPS + SRE</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CTA ============ -->
+<section class="cta" id="cta" data-slide data-phase="improve" data-nav="The Finish">
+  <h2 class="sec-title">By the end of this journey…</h2>
+  <blockquote class="board reveal"><strong>You will be able to take an application from code to production — build AI-powered applications, integrate models and RAG, secure them through DevSecOps, provision infrastructure with Terraform, containerize them with Docker, deploy them on Kubernetes using GitOps, monitor them with modern observability, operate them with AIOps and AI-assisted engineering, and apply SRE practices for production reliability across Azure and AWS.</strong></blockquote>
+  <div class="final-lines" id="finalLines">
+    <h2>BUILD AI.</h2>
+    <h2>SECURE AI.</h2>
+    <h2>DEPLOY AI.</h2>
+    <h2><span>OPERATE AI.</span></h2>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p class="foot-main">Azure + AWS DevSecOps | AI Engineering | AIOps | SRE</p>
+  <p class="keys">Shortcuts: <kbd>P</kbd> presentation mode · <kbd>J</kbd> play full journey · <kbd>←</kbd>/<kbd>→</kbd> previous/next slide (in presentation) · <kbd>Esc</kbd> close / exit</p>
+</footer>
+
+<div class="present-bar" aria-label="Presentation controls" role="toolbar">
+  <button class="btn" type="button" data-pres="prev" aria-label="Previous slide">◀ Prev</button>
+  <button class="btn" type="button" data-pres="next" aria-label="Next slide">Next ▶</button>
+  <button class="btn primary" type="button" data-pres="journey">▶ Journey</button>
+  <button class="btn warn" type="button" data-pres="exit">✕ Exit</button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var rnd = function (a, b) { return a + Math.random() * (b - a); };
+  var f = function (n) { return Math.round(n * 10) / 10; };
+  var esc = function (s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  var hasIcon = function (n) { return !!document.getElementById('i-' + n); };
+
+  /* ------------------------------------------------------------------
+     WHY? — the engineering problem each technology solves
+     [display name, short answer, the problem it solves]
+  ------------------------------------------------------------------ */
+  var WHY_LIST = [
+    ['Code', 'Everything starts with an application.', 'Before tools, there is a business problem and the code that solves it. Every later stage exists to get this code to users safely.'],
+    ['Cloud', 'Somewhere reliable to run.', 'Elastic compute, networking and managed services on demand — instead of buying and racking servers.'],
+    ['AI Application', 'Applications now contain AI.', 'Modern apps call LLMs, use RAG and need the same engineering discipline as any other production workload.'],
+    ['DevSecOps', 'Security built into delivery.', 'Finding vulnerabilities after release is expensive. DevSecOps puts scanning and quality gates inside every pipeline run.'],
+    ['Terraform', 'Reproducible infrastructure.', 'Portal clicks can\'t be reviewed, versioned or repeated. Terraform describes infrastructure as code, so Dev, QA and Prod are built the same way every time.'],
+    ['Docker', 'Consistent application packaging.', 'Ends "works on my machine": the app and all its dependencies ship as one immutable image that runs the same everywhere.'],
+    ['Kubernetes', 'Container orchestration and production operations.', 'Schedules containers across machines, restarts failed ones, scales with load, and handles service discovery, config and access control.'],
+    ['GitOps', 'Git becomes the source of truth.', 'Every change to the running system is a reviewed commit, and the cluster continuously reconciles itself to what Git declares.'],
+    ['Argo CD', 'GitOps.', 'Continuously compares the cluster with what is declared in Git and syncs it — no manual kubectl changes, full audit trail, easy rollback.'],
+    ['Observability', 'See what production is really doing.', 'Metrics, logs and traces tell you not just that something broke, but where and why.'],
+    ['AIOps', 'Use AI to assist operations.', 'Telemetry volume is too large for humans alone. AI helps correlate signals, triage incidents and suggest root causes — humans stay in control.'],
+    ['SRE', 'Reliability engineering.', 'Turns "the system should be reliable" into measurable targets (SLOs, error budgets) and engineering practices.'],
+    ['Production', 'Where real users live.', 'The goal of the whole journey: a secure, observable, reliable system serving real people.'],
+    ['RAG', 'Give AI access to relevant external/private knowledge.', 'LLMs don\'t know your company documents. RAG retrieves relevant content and adds it to the prompt so answers are grounded in your data.'],
+    ['MCP', 'Allow AI agents to interact with tools and external systems.', 'A standard protocol so an agent can query Kubernetes, logs or APIs through well-defined, controllable tool interfaces.'],
+    ['MCP Servers', 'Allow AI agents to interact with tools and external systems.', 'Each MCP server exposes a tool (cluster, logs, repo) to agents in a standard, controllable way.'],
+    ['AI Agent', 'AI that can take steps, not just answer.', 'An agent reasons through a task and calls tools — useful for triage — which is exactly why it needs guardrails and human approval.'],
+    ['LLM', 'The engine behind AI features.', 'Understanding how a language model works explains its cost (tokens), its limits (context) and its failure modes.'],
+    ['Tokens', 'How AI usage is measured and billed.', 'Token counts drive cost, latency and context limits — things engineers must monitor in production.'],
+    ['Prompt Engineering', 'Reliable instructions to a model.', 'Small prompt changes change behaviour. Structured prompts make AI output predictable enough for applications.'],
+    ['Azure OpenAI', 'Enterprise access to LLMs on Azure.', 'Use powerful models inside your Azure network and identity boundary instead of a public consumer endpoint.'],
+    ['Microsoft Foundry', 'One place to build and manage AI apps on Azure.', 'Brings models, deployments and evaluation together so AI apps are built and governed consistently.'],
+    ['Embeddings', 'Search by meaning.', 'Turning text into vectors lets the system find relevant documents even when the words don\'t match exactly.'],
+    ['Azure AI Search', 'The retrieval engine for RAG.', 'Indexes company documents (with vector search) so the AI app can fetch the right context before answering.'],
+    ['AI Security Basics', 'AI adds new attack surfaces.', 'Prompt injection, data leakage and over-permissive access must be handled like any other security risk.'],
+    ['VNet', 'Your private network in the cloud.', 'Isolates resources and controls how they talk to each other and to the internet.'],
+    ['Subnets', 'Segment the network.', 'Separate tiers (web, app, data) so security rules and routing can be applied per tier.'],
+    ['CIDR', 'Plan IP address space.', 'Bad address planning causes overlaps that break peering and hybrid connectivity later.'],
+    ['NSG', 'Network firewall rules.', 'Allow only the traffic that should flow — everything else is blocked.'],
+    ['VNet Peering', 'Connect networks privately.', 'Lets workloads in different VNets communicate over the Azure backbone without the public internet.'],
+    ['Private Endpoints', 'Reach PaaS services privately.', 'Keeps traffic to services like databases or AI endpoints off the public internet.'],
+    ['Private DNS', 'Name resolution for private endpoints.', 'Without it, apps resolve the public address and private endpoints silently stop working.'],
+    ['Load Balancing', 'Spread traffic, survive failures.', 'Distributes requests across instances so one failure doesn\'t take the app down.'],
+    ['Git', 'Every change is tracked.', 'Version history, collaboration and rollback — the starting point of every pipeline.'],
+    ['Pull Requests', 'Review before merge.', 'A second pair of eyes plus automated checks before code reaches the main branch.'],
+    ['Secret scanning', 'Stop leaked credentials.', 'Passwords and keys committed to Git are a top cause of breaches. Scanning catches them early.'],
+    ['Gitleaks', 'Find secrets in Git history.', 'Scans commits for keys and tokens before they reach a shared repository.'],
+    ['GitHub Copilot', 'An AI pair engineer.', 'Speeds up writing code, scripts, YAML and Terraform — which you still review and own.'],
+    ['systemd', 'How Linux runs services.', 'Starts, stops, restarts and logs services — essential when debugging a VM or node.'],
+    ['SSH', 'Secure remote access.', 'The standard, encrypted way to log in to and manage Linux servers.'],
+    ['Shell scripting', 'Automate the repetitive.', 'Anything you type twice should be a script — the first step toward automation.'],
+    ['Azure Pipelines', 'Automated build and release.', 'Every commit is built, tested and deployed the same way — no manual steps.'],
+    ['YAML Templates', 'Reusable pipelines.', 'Write a pipeline pattern once and reuse it across many applications and teams.'],
+    ['Approvals', 'A human gate before production.', 'Critical environments require sign-off, giving control without slowing every change.'],
+    ['Workload Identity Federation', 'No secrets in pipelines.', 'The pipeline authenticates to Azure with short-lived federated tokens instead of stored passwords.'],
+    ['SonarQube', 'Code quality and security analysis.', 'Finds bugs, vulnerabilities and code smells in the source before it ships.'],
+    ['Dependency Scanning', 'Vulnerable libraries.', 'Most code is open-source dependencies; scanning flags known vulnerabilities in them.'],
+    ['OWASP ZAP', 'Attack the running app.', 'Dynamic scanning finds issues (like injection or misconfig) that only show up when the app is running.'],
+    ['Quality Gates', 'Stop bad builds automatically.', 'If quality or security thresholds fail, the release stops — no arguments.'],
+    ['State', 'Terraform\'s memory.', 'Maps code to real resources so Terraform knows what to create, change or destroy.'],
+    ['Remote State', 'Shared, locked state.', 'Lets a team and pipelines work on the same infrastructure safely without overwriting each other.'],
+    ['Modules', 'Reusable infrastructure.', 'Package a network or app pattern once and reuse it across environments and projects.'],
+    ['Drift', 'Reality vs code.', 'Someone changed the portal manually — drift detection shows where real infrastructure no longer matches code.'],
+    ['Checkov', 'Policy checks for IaC.', 'Catches insecure infrastructure (open ports, public storage) before it is ever deployed.'],
+    ['Multi-stage Dockerfiles', 'Small, secure images.', 'Build tools stay in the build stage; only the runtime ships — smaller and with less attack surface.'],
+    ['Azure Container Registry', 'A private home for images.', 'Stores and serves your images securely, close to where they run.'],
+    ['Trivy', 'Scan images for vulnerabilities.', 'Finds known CVEs in OS packages and libraries inside the image before deployment.'],
+    ['Image Signing', 'Trust what you deploy.', 'Proves an image came from your pipeline and wasn\'t tampered with.'],
+    ['Deployment', 'Declarative app rollouts.', 'Describes the desired replicas and version; Kubernetes rolls out and rolls back safely.'],
+    ['Service', 'A stable address for pods.', 'Pods come and go; a Service gives them one stable name and load-balances across them.'],
+    ['Ingress', 'HTTP routing into the cluster.', 'One entry point that routes hostnames and paths to the right services, with TLS.'],
+    ['Probes', 'Health checks.', 'Kubernetes restarts unhealthy containers and only sends traffic to ready ones.'],
+    ['HPA', 'Scale with load.', 'Automatically adds or removes pods based on CPU or other metrics.'],
+    ['RBAC', 'Who can do what.', 'Least-privilege access to the cluster for people and workloads.'],
+    ['Network Policies', 'Firewall inside the cluster.', 'Controls which pods may talk to which — limits the blast radius of a compromise.'],
+    ['Workload Identity', 'Pods without secrets.', 'Pods get a cloud identity to access services without storing keys in the cluster.'],
+    ['Helm', 'Package Kubernetes apps.', 'Templates and versions all the YAML for an app so it can be installed and upgraded as one unit.'],
+    ['Reusable workflows', 'DRY CI/CD on GitHub.', 'One workflow pattern shared across many repositories.'],
+    ['OIDC', 'Secretless cloud login.', 'GitHub Actions gets short-lived cloud credentials — no long-lived keys stored in GitHub.'],
+    ['Terraform automation', 'Infrastructure through pipelines.', 'Plan on pull request, apply on approval — infrastructure changes get the same review as code.'],
+    ['AWS', 'The second major cloud.', 'Same engineering principles, different services — proves cloud-agnostic thinking.'],
+    ['VPC', 'AWS private network.', 'The AWS equivalent of a VNet: isolates and controls traffic for your workloads.'],
+    ['EC2', 'Virtual machines on AWS.', 'Compute you control fully — the foundation many AWS workloads still build on.'],
+    ['IAM', 'Identity and permissions on AWS.', 'Least-privilege access for people, pipelines and workloads — the core of AWS security.'],
+    ['CloudWatch', 'AWS metrics, logs and alarms.', 'Native visibility into AWS resources and applications.'],
+    ['GitHub Actions', 'CI/CD next to the code.', 'Same pipeline engineering on a different platform — portable skills.'],
+    ['Amazon Bedrock', 'Foundation models on AWS.', 'Use LLMs inside your AWS account and security boundary.'],
+    ['Knowledge Bases', 'RAG on AWS.', 'Connect Bedrock models to your documents so answers use your data.'],
+    ['Guardrails', 'Keep AI behaviour safe.', 'Constrain what a model will accept and return — reducing unsafe or off-topic outputs.'],
+    ['EKS', 'Managed Kubernetes on AWS.', 'The same Kubernetes skills, running on AWS.'],
+    ['Prometheus', 'Metrics.', 'Scrapes and stores time-series metrics (CPU, latency, error rates) so you can graph them and alert on them.'],
+    ['Grafana', 'Dashboards.', 'Visualises metrics and logs from many sources on one screen.'],
+    ['Azure Monitor', 'Azure-native observability.', 'Metrics, logs and alerts for Azure resources and applications.'],
+    ['Incident Triage', 'Decide what matters first.', 'Group related alerts, assess impact and route to the right owner — fast.'],
+    ['AI-Assisted RCA', 'Faster root cause.', 'AI correlates logs, metrics and changes to suggest likely causes for humans to verify.'],
+    ['Agent Security', 'Agents need limits too.', 'An agent with tool access can cause damage — least privilege, guardrails and human approval are mandatory.'],
+    ['SLO', 'A reliability target.', 'e.g. 99.9% of requests succeed — a shared, measurable definition of "good enough".'],
+    ['Error Budget', 'Permission to fail — a little.', 'The allowed unreliability. Budget left → ship faster. Budget burned → focus on reliability.'],
+    ['Burn Rate', 'How fast the budget is used.', 'Alerts on real user impact instead of noisy CPU spikes.'],
+    ['Postmortem', 'Learn from incidents.', 'Blameless analysis turns an outage into permanent improvements.'],
+    ['Chaos Engineering', 'Break it on purpose.', 'Test resilience in controlled experiments (Azure Chaos Studio) before real failures test it for you.'],
+    ['Microsoft Entra ID', 'Identity for people and apps.', 'One place to manage users, groups and app identities - the root of every access decision on Azure.'],
+    ['Service Principals', 'An identity for automation.', 'Pipelines and tools get their own identity with scoped permissions instead of using a person\'s account.'],
+    ['Managed Identity', 'Credentials you never handle.', 'Azure gives the app an identity automatically - it can read Key Vault or call Azure OpenAI with no secret in code.'],
+    ['Key Vault', 'A safe for secrets.', 'Secrets, keys and certificates live in one audited, access-controlled store instead of config files.'],
+    ['Hub-spoke', 'Shared network services, isolated workloads.', 'A central hub (egress, shared services) with a spoke per workload keeps networks organised and secure.'],
+    ['Azure Bastion', 'Reach VMs without public IPs.', 'Browser-based SSH/RDP to private VMs - no open management ports on the internet.'],
+    ['Branch Policies', 'Protect the main branch.', 'Required reviews and passing builds before anything merges - main stays deployable.'],
+    ['Keyless Access', 'No secrets in the app.', 'The app authenticates with managed identity, so there is nothing to leak or rotate.'],
+    ['App Service', 'Managed web app hosting.', 'Run the app without managing servers - with slots, scaling and VNet integration.'],
+    ['Deployment Slots', 'Zero-downtime releases.', 'Deploy to a staging slot, warm it up, then swap - and swap back if something is wrong.'],
+    ['Deployment Strategies', 'Release without fear.', 'Rolling, blue-green and canary let you ship changes gradually and roll back fast.'],
+    ['Application Insights', 'Application-level telemetry.', 'Requests, dependencies, exceptions and traces from inside the app.'],
+    ['Container Insights', 'Cluster health at a glance.', 'Node, pod and container metrics and logs for the cluster.'],
+    ['Log Analytics & KQL', 'Ask questions of your logs.', 'KQL queries turn millions of log lines into answers during an incident.'],
+    ['Dynatrace', 'Full-stack observability platform.', 'Automatic instrumentation of hosts, Kubernetes and apps - with AI-driven problem detection.'],
+    ['Dynatrace Davis AI', 'AI-driven root cause.', 'Davis AI correlates events across the stack to point at the likely root cause - we compare it with our own agent.'],
+    ['AI Token & Latency Metrics', 'AI has its own SLIs.', 'Tokens per minute, cost per day and model latency must be watched like CPU and errors.'],
+    ['On-Call', 'Someone owns production.', 'Clear rotation and escalation so incidents are handled quickly and sustainably.'],
+    ['Security Groups', 'AWS instance firewall.', 'Stateful rules controlling traffic to and from AWS resources - the AWS cousin of an NSG.'],
+    ['NAT Gateway', 'Outbound without exposure.', 'Private resources reach the internet for updates without being reachable from it.'],
+    ['CodeQL', 'Find vulnerabilities in code.', 'Semantic code analysis on GitHub that blocks risky code before merge.'],
+    ['Terraform on AWS', 'Same IaC, another cloud.', 'The same Terraform workflow with the AWS provider and an S3 backend.'],
+    ['ECR', 'AWS container registry.', 'Private image storage for EKS - the AWS equivalent of ACR.'],
+    ['Load Balancer Controller', 'Ingress on AWS.', 'Creates AWS load balancers from Kubernetes Ingress and Service objects.'],
+    ['EKS Pod Identity', 'Pods without AWS keys.', 'Pods get IAM permissions (for example, to call Bedrock) with no stored credentials.'],
+    ['Cost & Governance', 'Cloud bills are an engineering concern.', 'Tagging, budgets and right-sizing keep the platform affordable and accountable.'],
+    ['Security Gates', 'Every pipeline enforces security.', 'Merges and releases are blocked automatically when scans fail.'],
+    ['ELK Stack', 'Centralised logs.', 'Collect, search and analyse logs from every service in one place (Elasticsearch, Logstash, Kibana).'],
+    ['OpenTelemetry', 'Standardized telemetry.', 'One vendor-neutral standard for metrics, logs and traces - instrument once, send to any backend.'],
+    ['Datadog', 'SaaS observability platform.', 'Metrics, logs, traces and dashboards across clouds in one hosted platform - common in product companies.'],
+    ['Splunk', 'Enterprise log analytics.', 'Search and alert on huge volumes of machine data - widely used by enterprise operations and security teams.'],
+    ['AWS CloudWatch', 'AWS metrics, logs and alarms.', 'Native visibility into AWS resources and applications.'],
+    ['Route 53', 'DNS on AWS.', 'Routes users to your application by name, with health checks and routing policies.'],
+    ['Java + Maven', 'The enterprise backbone.', 'Huge numbers of enterprise services are Java; Maven builds, tests and packages them in CI.'],
+    ['Node.js', 'JavaScript on the server.', 'Popular for APIs and front-end backends - another stack the same pipeline must handle.'],
+    ['.NET', 'Microsoft\'s application platform.', 'Common in enterprises on Azure - our AI application is built with it.'],
+    ['Python', 'The language of automation and AI.', 'Used for scripts, services and AI apps - the same pipeline must build and ship it.']
+  ];
+  var WHY = {};
+  WHY_LIST.forEach(function (w) { WHY[w[0].toLowerCase()] = w; });
+  var whyFor = function (label) { return WHY[String(label).trim().toLowerCase()]; };
+
+  function whyButton(label) {
+    var w = whyFor(label);
+    return '<button type="button" class="why-btn" data-why="' + esc(w[0]) + '" aria-expanded="false" aria-label="Why ' + esc(w[0]) + '?">WHY?</button>';
+  }
+
+  /* ---------------- hand-drawn arrows ---------------- */
+  function arrowSvg(horizontal) {
+    var a = f(rnd(-6, 6)), b = f(rnd(-6, 6));
+    if (horizontal) {
+      return '<svg viewBox="0 0 48 30"><path d="M4 ' + f(15 + rnd(-2, 2)) + ' C 16 ' + f(15 + a) + ', 28 ' + f(15 + b) + ', 40 15"/>' +
+        '<path d="M32 ' + f(8 + rnd(-1, 1)) + ' L41 15 L32 ' + f(22 + rnd(-1, 1)) + '"/></svg>';
+    }
+    return '<svg viewBox="0 0 30 44"><path d="M' + f(15 + rnd(-2, 2)) + ' 4 C ' + f(15 + a) + ' 16, ' + f(15 + b) + ' 26, 15 37"/>' +
+      '<path d="M' + f(8 + rnd(-1, 1)) + ' 29 L15 38 L' + f(22 + rnd(-1, 1)) + ' 29"/></svg>';
+  }
+
+  /* ---------------- flows ---------------- */
+  var MARKS = { '*': ' hl', '!': ' red', '^': ' blue', '~': ' x' };
+  $$('.flow[data-flow]').forEach(function (el) {
+    var horizontal = el.classList.contains('flow--h');
+    var withWhy = el.hasAttribute('data-why');
+    var items = el.getAttribute('data-flow').split('>').map(function (s) { return s.trim(); }).filter(Boolean);
+    var html = '';
+    items.forEach(function (raw, i) {
+      var label = raw, cls = '', icon = '';
+      while (label && MARKS[label.charAt(0)]) { cls += MARKS[label.charAt(0)]; label = label.slice(1); }
+      var at = label.lastIndexOf('@');
+      if (at > 0) {
+        var name = label.slice(at + 1).trim();
+        label = label.slice(0, at).trim();
+        if (hasIcon(name)) icon = '<svg class="ic" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+      }
+      if (i > 0) html += '<li class="flow-arrow" aria-hidden="true" style="--i:' + (i * 2 - 1) + '">' + arrowSvg(horizontal) + '</li>';
+      var why = (withWhy && whyFor(label)) ? whyButton(label) : '';
+      html += '<li class="flow-node' + cls + '" style="--i:' + (i * 2) + '">' + icon + '<span>' + esc(label) + '</span>' + why + '</li>';
+    });
+    el.innerHTML = html;
+  });
+
+  /* ---------------- WHY buttons on chips ---------------- */
+  $$('.chips li').forEach(function (li) {
+    var t = li.textContent.trim();
+    if (whyFor(t)) li.insertAdjacentHTML('beforeend', whyButton(t));
+  });
+
+  /* ---------------- WHY popover ---------------- */
+  var pop = document.createElement('div');
+  pop.className = 'why-pop';
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-modal', 'false');
+  pop.hidden = true;
+  document.body.appendChild(pop);
+  var popBtn = null;
+
+  function closeWhy(returnFocus) {
+    if (pop.hidden) return;
+    pop.hidden = true;
+    if (popBtn) {
+      popBtn.setAttribute('aria-expanded', 'false');
+      if (returnFocus) popBtn.focus();
+    }
+    popBtn = null;
+  }
+  function openWhy(btn) {
+    var w = whyFor(btn.getAttribute('data-why'));
+    if (!w) return;
+    if (popBtn === btn) { closeWhy(false); return; }
+    closeWhy(false);
+    pop.innerHTML = '<h4>Why ' + esc(w[0]) + '?</h4><p class="why-short">' + esc(w[1]) + '</p><p>' + esc(w[2]) + '</p>' +
+      '<button type="button" class="why-close" aria-label="Close">×</button>';
+    pop.setAttribute('aria-label', 'Why ' + w[0]);
+    pop.hidden = false;
+    popBtn = btn;
+    btn.setAttribute('aria-expanded', 'true');
+    var r = btn.getBoundingClientRect();
+    var vw = document.documentElement.clientWidth;
+    var pw = pop.offsetWidth, ph = pop.offsetHeight;
+    var left = r.left + r.width / 2 - pw / 2;
+    left = Math.max(10, Math.min(left, vw - pw - 10));
+    var top = r.bottom + 10;
+    if (top + ph > window.innerHeight - 10 && r.top - ph - 10 > 70) top = r.top - ph - 10;
+    pop.style.left = (left + window.scrollX) + 'px';
+    pop.style.top = (top + window.scrollY) + 'px';
+  }
+  document.addEventListener('click', function (e) {
+    var wb = e.target.closest('.why-btn');
+    if (wb) { e.preventDefault(); openWhy(wb); return; }
+    if (e.target.closest('.why-close')) { closeWhy(true); return; }
+    if (!e.target.closest('.why-pop')) closeWhy(false);
+  });
+  window.addEventListener('resize', function () { closeWhy(false); });
+
+  /* ---------------- expand / collapse ---------------- */
+  function setOpen(card, open) {
+    var btn = $('.stage-head, .term-head', card);
+    if (!btn) return;
+    card.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', String(open));
+    var panel = document.getElementById(btn.getAttribute('aria-controls'));
+    if (panel) {
+      if (open) {
+        panel.removeAttribute('inert');
+        $$('.flow', panel).forEach(function (fl) { fl.classList.add('in'); });
+      } else {
+        panel.setAttribute('inert', '');
+      }
+    }
+  }
+  $$('.stage-head, .term-head').forEach(function (btn) {
+    var card = btn.closest('.stage, .term');
+    var panel = document.getElementById(btn.getAttribute('aria-controls'));
+    if (panel) panel.setAttribute('inert', '');
+    btn.addEventListener('click', function () { setOpen(card, !card.classList.contains('open')); });
+  });
+  function bindToggleAll(btnId, selector, labels) {
+    var b = document.getElementById(btnId);
+    if (!b) return;
+    b.addEventListener('click', function () {
+      var on = b.getAttribute('aria-pressed') !== 'true';
+      $$(selector).forEach(function (c) { setOpen(c, on); });
+      b.setAttribute('aria-pressed', String(on));
+      b.textContent = on ? labels[1] : labels[0];
+    });
+  }
+  bindToggleAll('btnExpandAll', '.stage', ['⇕ Expand all stages', '⇕ Collapse all stages']);
+  bindToggleAll('btnTermsAll', '.term', ['Open all cards', 'Close all cards']);
+
+  /* ---------------- alternate stage sides ---------------- */
+  $$('#roadmapList > .stage:not(.wide)').forEach(function (s, i) { s.classList.add(i % 2 ? 'side-r' : 'side-l'); });
+
+  /* ---------------- connectors between stages ---------------- */
+  var wideMQ = window.matchMedia('(min-width: 900px)');
+  function sidePos(el) {
+    if (!el || !wideMQ.matches || document.body.classList.contains('present')) return 0.5;
+    if (el.classList.contains('side-l')) return 0.3;
+    if (el.classList.contains('side-r')) return 0.7;
+    return 0.5;
+  }
+  function drawConnectors() {
+    $$('.connector').forEach(function (c, idx) {
+      var w = c.clientWidth, h = c.clientHeight || 78;
+      if (!w) return;
+      var sx = w * sidePos(c.previousElementSibling), ex = w * sidePos(c.nextElementSibling);
+      if (sx === ex) { sx += (idx % 2 ? -14 : 14); }
+      var wob = rnd(-40, 40) + (ex - sx) * 0.15;
+      var ey = h - 6;
+      var c2x = ex - wob * 0.4, c2y = h * 0.3;
+      var d = 'M' + f(sx) + ' 4 C ' + f(sx + wob) + ' ' + f(h * 0.62) + ', ' + f(c2x) + ' ' + f(c2y) + ', ' + f(ex) + ' ' + f(ey);
+      var ang = Math.atan2(ey - c2y, ex - c2x);
+      var L = 13, spread = 0.5;
+      var h1x = ex - L * Math.cos(ang - spread), h1y = ey - L * Math.sin(ang - spread);
+      var h2x = ex - L * Math.cos(ang + spread), h2y = ey - L * Math.sin(ang + spread);
+      c.innerHTML = '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">' +
+        '<path class="c-line" pathLength="100" d="' + d + '"/>' +
+        '<path class="c-head" d="M' + f(h1x) + ' ' + f(h1y) + ' L' + f(ex) + ' ' + f(ey) + ' L' + f(h2x) + ' ' + f(h2y) + '"/></svg>';
+    });
+  }
+
+  /* ---------------- reveal on scroll ---------------- */
+  var revealEls = $$('.reveal, .flow, .dash, .connector, .final-lines, .strike');
+  if ('IntersectionObserver' in window && !reduceMotion) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, { threshold: 0.1, rootMargin: '0px 0px -5% 0px' });
+    revealEls.forEach(function (el) { io.observe(el); });
+  } else {
+    revealEls.forEach(function (el) { el.classList.add('in'); });
+  }
+
+  /* ---------------- side nav + phase progress ---------------- */
+  var navTargets = $$('[data-nav]');
+  var navList = document.getElementById('sidenavList');
+  navList.innerHTML = navTargets.map(function (t) {
+    return '<li><a href="#' + t.id + '" data-target="' + t.id + '"><span class="dot" aria-hidden="true"></span>' + esc(t.getAttribute('data-nav')) + '</a></li>';
+  }).join('');
+  var navLinks = $$('a', navList);
+  var phaseOrder = ['foundation', 'build', 'ship', 'run', 'improve'];
+  var phaseBtns = $$('.phase');
+
+  function setActive(target) {
+    navLinks.forEach(function (a) {
+      var on = a.getAttribute('data-target') === target.id;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    });
+    var ph = target.getAttribute('data-phase');
+    var idx = ph ? phaseOrder.indexOf(ph) : -1;
+    phaseBtns.forEach(function (b) {
+      var i = phaseOrder.indexOf(b.getAttribute('data-goto'));
+      b.classList.toggle('active', i === idx);
+      b.classList.toggle('done', idx > -1 && i < idx);
+    });
+  }
+  if ('IntersectionObserver' in window) {
+    var spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { if (en.isIntersecting) setActive(en.target); });
+    }, { rootMargin: '-38% 0px -56% 0px' });
+    navTargets.forEach(function (t) { spy.observe(t); });
+  }
+  phaseBtns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var first = $('[data-phase="' + b.getAttribute('data-goto') + '"]');
+      if (first) first.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    });
+  });
+
+  var bar = document.getElementById('scrollbar');
+  var ticking = false;
+  window.addEventListener('scroll', function () {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () {
+      var max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, window.scrollY / max) : 0) + ')';
+      ticking = false;
+    });
+  }, { passive: true });
+
+  /* ---------------- THE JOURNEY map ---------------- */
+  var JOURNEY = [
+    ['Developer', 'user', 'Writes the code — with GitHub Copilot as a pair.'],
+    ['Git', 'git', 'Branches, pull requests, reviews, secret scanning.'],
+    ['CI/CD', 'pipe', 'Every change is built and tested automatically.'],
+    ['Security', 'shield', 'SonarQube, dependency scans, OWASP ZAP, quality gates.'],
+    ['Terraform', 'blocks', 'Reproducible infrastructure for Dev / QA / Prod.'],
+    ['Cloud', 'cloud', 'Azure + AWS networking, compute and identity.'],
+    ['AI Application', 'brain', 'Azure OpenAI / Amazon Bedrock + RAG.'],
+    ['Docker', 'container', 'Consistent packaging into scanned, signed images.'],
+    ['Kubernetes', 'k8s', 'Orchestration, scaling, self-healing.'],
+    ['Argo CD', 'loop', 'Git is the source of truth for the cluster.'],
+    ['Observability', 'graph', 'Metrics, logs, traces — and AI token usage.'],
+    ['AIOps + AI Agents|+ MCP', 'robot', 'AI helps triage and analyse — humans approve the action.'],
+    ['SRE', 'target', 'SLOs, error budgets, incidents, postmortems.'],
+    ['Production', 'rocket', 'Real users. Secure. Observable. Reliable.']
+  ];
+  var map = document.getElementById('journeyMap');
+  var caption = document.getElementById('journeyCaption');
+  var jPath = null, jLen = 0, jStops = [], jW = 0, jRaf = 0, jPlaying = false, jPacket = null;
+
+  function buildJourney(force) {
+    var W = map.clientWidth;
+    if (!W || (W === jW && !force)) return;
+    jW = W;
+    var cols = W < 520 ? 2 : (W < 820 ? 3 : 4);
+    var colW = W / cols;
+    var bw = Math.min(colW - 26, 220);
+    var bh = W < 520 ? 96 : 106;
+    var gapY = W < 520 ? 52 : 64;
+    var rowH = bh + gapY;
+    var fs = W < 520 ? 15 : (W < 820 ? 17 : 19);
+    var n = JOURNEY.length, rows = Math.ceil(n / cols);
+    var H = rows * rowH - gapY + 34;
+    var pts = JOURNEY.map(function (_, i) {
+      var r = Math.floor(i / cols), c = i % cols;
+      if (r % 2) c = cols - 1 - c;
+      return { x: colW * c + colW / 2, y: 18 + r * rowH + bh / 2 };
+    });
+    var d = 'M' + f(pts[0].x) + ' ' + f(pts[0].y);
+    for (var i = 1; i < n; i++) {
+      var p = pts[i - 1], q = pts[i];
+      if (Math.abs(p.y - q.y) < 1) {
+        d += ' Q ' + f((p.x + q.x) / 2) + ' ' + f(p.y + rnd(-16, 16)) + ' ' + f(q.x) + ' ' + f(q.y);
+      } else {
+        d += ' C ' + f(p.x + rnd(-24, 24)) + ' ' + f(p.y + rowH * 0.45) + ', ' + f(q.x + rnd(-24, 24)) + ' ' + f(q.y - rowH * 0.45) + ', ' + f(q.x) + ' ' + f(q.y);
+      }
+    }
+    var nodes = JOURNEY.map(function (j, i) {
+      var lines = j[0].split('|');
+      var x = pts[i].x - bw / 2, y = pts[i].y - bh / 2;
+      var ty = lines.length > 1 ? bh - 34 : bh - 22;
+      var txt = lines.map(function (ln, k) {
+        return '<text x="' + f(bw / 2) + '" y="' + f(ty + k * (fs + 1)) + '" font-size="' + fs + '">' + esc(ln) + '</text>';
+      }).join('');
+      var rx = 12 + (i % 3) * 4;
+      return '<g class="j-node' + (i === n - 1 ? ' final' : '') + '" transform="translate(' + f(x) + ' ' + f(y) + ')">' +
+        '<g class="j-inner">' +
+        '<rect class="j-box rough" x="0" y="0" width="' + f(bw) + '" height="' + bh + '" rx="' + rx + '"/>' +
+        '<use class="j-ic" href="#i-' + j[1] + '" x="' + f(bw / 2 - 19) + '" y="9" width="38" height="38"/>' +
+        txt +
+        '<g class="j-num"><circle cx="2" cy="2" r="13"/><text x="2" y="6.5">' + (i + 1) + '</text></g>' +
+        '</g></g>';
+    }).join('');
+    map.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="The journey: ' +
+      esc(JOURNEY.map(function (j) { return j[0].replace('|', ' '); }).join(', then ')) + '.">' +
+      '<path class="j-track" d="' + d + '"/>' +
+      '<path class="j-prog" d="' + d + '"/>' +
+      nodes +
+      '<circle class="j-packet" r="9" cx="' + f(pts[0].x) + '" cy="' + f(pts[0].y) + '" visibility="hidden"/>' +
+      '</svg>';
+    jPath = $('.j-prog', map);
+    jPacket = $('.j-packet', map);
+    jLen = jPath.getTotalLength();
+    jPath.style.strokeDasharray = jLen + ' ' + jLen;
+    jPath.style.strokeDashoffset = String(jLen);
+    // where each node sits along the path
+    var samples = [], step = 4;
+    for (var s = 0; s <= jLen; s += step) { var pt = jPath.getPointAtLength(s); samples.push([s, pt.x, pt.y]); }
+    jStops = pts.map(function (p) {
+      var best = 0, bd = Infinity;
+      samples.forEach(function (sm) { var dd = (sm[1] - p.x) * (sm[1] - p.x) + (sm[2] - p.y) * (sm[2] - p.y); if (dd < bd) { bd = dd; best = sm[0]; } });
+      return best;
+    });
+    jStops[0] = 0;
+  }
+
+  function setCaption(i) {
+    if (i < 0) { caption.innerHTML = 'Press play — watch one change travel from a developer\'s laptop to production.'; return; }
+    var j = JOURNEY[i];
+    caption.innerHTML = '<span class="step">Step ' + (i + 1) + ' / ' + JOURNEY.length + '</span> — ' + esc(j[0].replace('|', ' ')) + ': ' + esc(j[2]);
+  }
+
+  function resetJourney() {
+    cancelAnimationFrame(jRaf);
+    jPlaying = false;
+    if (!jPath) return;
+    jPath.style.strokeDashoffset = String(jLen);
+    jPacket.setAttribute('visibility', 'hidden');
+    $$('.j-node', map).forEach(function (nd) { nd.classList.remove('lit'); });
+    setCaption(-1);
+  }
+
+  function playJourney() {
+    if (!jPath) buildJourney(true);
+    if (!jPath) return;
+    resetJourney();
+    jPlaying = true;
+    var nodes = $$('.j-node', map);
+    var dur = reduceMotion ? 0 : 15000;
+    var t0 = performance.now(), last = -1;
+    jPacket.setAttribute('visibility', reduceMotion ? 'hidden' : 'visible');
+    function frame(now) {
+      var t = dur ? Math.min(1, (now - t0) / dur) : 1;
+      var L = jLen * t;
+      jPath.style.strokeDashoffset = String(jLen - L);
+      var p = jPath.getPointAtLength(L);
+      jPacket.setAttribute('cx', p.x);
+      jPacket.setAttribute('cy', p.y);
+      var cur = -1;
+      for (var k = 0; k < jStops.length; k++) { if (L >= jStops[k] - 2) { cur = k; if (!nodes[k].classList.contains('lit')) nodes[k].classList.add('lit'); } }
+      if (cur !== last) { setCaption(cur); last = cur; }
+      if (t < 1) { jRaf = requestAnimationFrame(frame); }
+      else {
+        jPlaying = false;
+        jPacket.setAttribute('visibility', 'hidden');
+        caption.innerHTML = '<span class="step">Done.</span> Code → AI → security → cloud → automation → containers → Kubernetes → GitOps → observability → AIOps → SRE → <span class="hl">production</span>.';
+      }
+    }
+    jRaf = requestAnimationFrame(frame);
+  }
+
+  function showFullJourney() {
+    var sec = document.getElementById('journey');
+    sec.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    setTimeout(playJourney, reduceMotion ? 0 : 750);
+  }
+
+  document.getElementById('btnPlay').addEventListener('click', playJourney);
+  document.getElementById('btnReset').addEventListener('click', resetJourney);
+  document.getElementById('btnJourney').addEventListener('click', showFullJourney);
+
+  /* ---------------- presentation mode ---------------- */
+  var presentBtn = document.getElementById('btnPresent');
+  function isPresent() { return document.body.classList.contains('present'); }
+  function setPresent(on) {
+    document.body.classList.toggle('present', on);
+    document.documentElement.classList.toggle('present-root', on);
+    presentBtn.setAttribute('aria-pressed', String(on));
+    closeWhy(false);
+    var de = document.documentElement;
+    try {
+      if (on && de.requestFullscreen && !document.fullscreenElement) {
+        var pr = de.requestFullscreen();
+        if (pr && pr.catch) pr.catch(function () {});
+      } else if (!on && document.fullscreenElement && document.exitFullscreen) {
+        var px = document.exitFullscreen();
+        if (px && px.catch) px.catch(function () {});
+      }
+    } catch (err) { /* fullscreen not available — presentation mode still works */ }
+    setTimeout(relayout, 380);
+  }
+  presentBtn.addEventListener('click', function () { setPresent(!isPresent()); });
+  document.addEventListener('fullscreenchange', function () {
+    if (!document.fullscreenElement && isPresent()) setPresent(false);
+  });
+
+  function gotoSlide(dir) {
+    var slides = $$('[data-slide]');
+    var offset = 90, y = window.scrollY;
+    var tops = slides.map(function (s) { return s.getBoundingClientRect().top + window.scrollY - offset; });
+    var target;
+    if (dir > 0) { for (var i = 0; i < tops.length; i++) { if (tops[i] > y + 8) { target = tops[i]; break; } } }
+    else { for (var k = tops.length - 1; k >= 0; k--) { if (tops[k] < y - 8) { target = tops[k]; break; } } }
+    if (target !== undefined) window.scrollTo({ top: Math.max(0, target), behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
+  $$('[data-pres]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var a = b.getAttribute('data-pres');
+      if (a === 'prev') gotoSlide(-1);
+      else if (a === 'next') gotoSlide(1);
+      else if (a === 'journey') showFullJourney();
+      else if (a === 'exit') setPresent(false);
+    });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var tag = (e.target && e.target.tagName) || '';
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (e.target && e.target.isContentEditable)) return;
+    var k = e.key;
+    if (k === 'Escape') {
+      if (!pop.hidden) { closeWhy(true); return; }
+      if (isPresent()) setPresent(false);
+      return;
+    }
+    if (k === 'p' || k === 'P') { setPresent(!isPresent()); return; }
+    if (k === 'j' || k === 'J') { showFullJourney(); return; }
+    if (!isPresent()) return;
+    if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'PageDown') { e.preventDefault(); gotoSlide(1); }
+    else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp') { e.preventDefault(); gotoSlide(-1); }
+  });
+
+  /* ---------------- layout on load / resize ---------------- */
+  function relayout() {
+    drawConnectors();
+    var wasPlaying = jPlaying;
+    buildJourney(true);
+    if (wasPlaying) playJourney();
+  }
+  var rT = 0, lastW = window.innerWidth;
+  window.addEventListener('resize', function () {
+    if (window.innerWidth === lastW) return;
+    lastW = window.innerWidth;
+    clearTimeout(rT);
+    rT = setTimeout(relayout, 160);
+  });
+
+  drawConnectors();
+  buildJourney(true);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () { drawConnectors(); }).catch(function () {});
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+az vm create —-resource-group RG-HUB —-name HUB-VM-01 —-location eastus —-image Ubuntu2204 —-size Standard_B2s —-admin-username azureuser -—generate-ssh-keys -—vnet-name HUB-VNET -—subnet HUB-VM-SUBNET —-public-ip-sku Standard
+
+
+az vm create --resource-group RG-HUB --name HUB-VM-01 --location eastus --image Ubuntu2204 --size Standard_B2s --admin-username azureuser --generate-ssh-keys --vnet-name HUB-VNET --subnet HUB-VM-SUBNET --public-ip-sku Standard
+
+
+az vm create --resource-group RG-SPOKE1 --name SPOKE1-VM-01 --location eastus --image Ubuntu2204 --size Standard_B2s --admin-username azureuser --generate-ssh-keys --vnet-name SPOKE1-VNET --subnet HUB-VM-SUBNET --public-ip-sku Standard
+
+
+az vm create --resource-group RG-SPOKE2 --name SPOKE2-VM-01 --location eastus --image Ubuntu2204 --size Standard_B2s --admin-username azureuser --generate-ssh-keys --vnet-name SPOKE2-VNET --subnet HUB-VM-SUBNET --public-ip-sku Standard
+
+
+guru nu oka sari chupimanu em access
+
+nuve anav kada

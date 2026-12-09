@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Interactive healthcare member and care-navigation demo hosted on Azure Blob Storage." />
+  <title>CarePulse Demo | Digital Health &amp; Member Experience</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --surface-alt: #eef2f7;
+      --ink: #0f172a;
+      --muted: #475569;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --primary-soft: #dbeafe;
+      --accent: #0d9488;
+      --accent-soft: #ccfbf1;
+      --border: #e2e8f0;
+      --radius: 16px;
+      --shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.12);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --surface: #111827;
+        --surface-alt: #1e293b;
+        --ink: #f8fafc;
+        --muted: #94a3b8;
+        --primary: #3b82f6;
+        --primary-hover: #60a5fa;
+        --primary-soft: rgba(59, 130, 246, 0.16);
+        --accent: #2dd4bf;
+        --accent-soft: rgba(45, 212, 191, 0.15);
+        --border: #1e293b;
+        --shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Top bar */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(12px);
+      background: color-mix(in srgb, var(--surface) 84%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 68px;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.9rem;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .nav-links a:hover {
+      color: var(--ink);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 40px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 36px;
+      align-items: center;
+    }
+
+    .hero h1 {
+      font-size: clamp(2rem, 4vw, 3.1rem);
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      margin: 14px 0 16px;
+    }
+
+    .hero p {
+      color: var(--muted);
+      font-size: 1.05rem;
+      max-width: 56ch;
+      margin-bottom: 24px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 18px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.99);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--ink);
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-alt);
+    }
+
+    /* Demo Console Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 22px;
+    }
+
+    .console-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .console-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--surface-alt);
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 8px 10px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.84rem;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .tab.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .metric {
+      background: var(--surface-alt);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .metric-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      color: var(--muted);
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .badge-ok {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Sections */
+    section {
+      padding: 36px 0;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      gap: 16px;
+    }
+
+    .section-head h2 {
+      font-size: 1.45rem;
+      letter-spacing: -0.02em;
+    }
+
+    .section-head p {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .feature h3 {
+      font-size: 1.02rem;
+      margin-bottom: 8px;
+    }
+
+    .feature p {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      margin-bottom: 10px;
+    }
+
+    /* Table */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      padding: 13px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      background: var(--surface-alt);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    footer {
+      margin-top: 32px;
+      padding: 28px 0 44px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.85rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    @media (max-width: 860px) {
+      .hero {
+        grid-template-columns: 1fr;
+        padding-top: 40px;
+      }
+      .grid-3 {
+        grid-template-columns: 1fr;
+      }
+      .nav-links {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <span class="brand-mark">CP</span>
+        <span>CarePulse Demo</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#workflows">Workflows</a>
+        <a href="#benefits">Sample Summary</a>
+        <a href="#hosting">Azure Hosting</a>
+      </nav>
+      <span class="pill">Synthetic Demo Environment</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <span class="pill">Healthcare Digital Experience Sandbox</span>
+        <h1>Modern member &amp; care-navigation demo on Azure Storage</h1>
+        <p>
+          Explore sample benefit summaries, care-program routing, and provider lookup flows in a lightweight,
+          single-file static page built with synthetic placeholder data for client and stakeholder demos.
+        </p>
+        <div class="actions">
+          <a class="btn btn-primary" href="#workflows">Launch Interactive Preview</a>
+          <a class="btn btn-secondary" href="#hosting">View Deployment Notes</a>
+        </div>
+      </div>
+
+      <div class="card" aria-label="Interactive demo preview">
+        <div class="console-header">
+          <span class="console-title">Member Journey Simulator</span>
+          <span id="scenario-badge" class="badge-ok">PPO Plan • Active</span>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Demo scenarios">
+          <button class="tab active" role="tab" aria-selected="true" data-scenario="ppo">Preventive Care</button>
+          <button class="tab" role="tab" aria-selected="false" data-scenario="virtual">Virtual Visit</button>
+          <button class="tab" role="tab" aria-selected="false" data-scenario="rx">Pharmacy Refill</button>
+        </div>
+
+        <div class="metric-grid">
+          <div class="metric">
+            <div class="metric-label">Estimated Copay</div>
+            <div class="metric-value" id="m-copay">$0</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Annual Deductible Met</div>
+            <div class="metric-value" id="m-deductible">68%</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Avg. Wait / Turnaround</div>
+            <div class="metric-value" id="m-wait">&lt; 15 min</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Network Status</div>
+            <div class="metric-value" id="m-network">In-Network</div>
+          </div>
+        </div>
+
+        <div class="status-row">
+          <span id="m-note">Annual wellness exam &amp; labs covered at 100%.</span>
+          <button class="btn btn-secondary" id="cycle-btn" type="button" style="padding: 6px 12px; font-size: 0.8rem;">
+            Next Scenario
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section id="workflows">
+      <div class="section-head">
+        <div>
+          <h2>Core Demo Workflows</h2>
+          <p>Modular cards ready to swap with real API mocks or stakeholder walkthrough points.</p>
+        </div>
+      </div>
+      <div class="grid-3">
+        <article class="card feature">
+          <span class="tag">01 • Eligibility</span>
+          <h3>Instant Benefit Clarity</h3>
+          <p>Surface deductible progress, out-of-pocket maximums, and plain-language coverage highlights before a visit.</p>
+        </article>
+        <article class="card feature">
+          <span class="tag">02 • Navigation</span>
+          <h3>Smart Care Routing</h3>
+          <p>Guide users between primary care, urgent telehealth, and specialty clinics based on urgency and location.</p>
+        </article>
+        <article class="card feature">
+          <span class="tag">03 • Engagement</span>
+          <h3>Actionable Reminders</h3>
+          <p>Highlight upcoming screenings, prescription renewals, and wellness programs without cluttering the screen.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="benefits">
+      <div class="section-head">
+        <div>
+          <h2>Sample Coverage Snapshot</h2>
+          <p>Illustrative figures only—replace with your team's demo numbers.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Service Category</th>
+              <th>In-Network</th>
+              <th>Digital / Virtual</th>
+              <th>Demo Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Primary Care &amp; Wellness</td>
+              <td>$0 – $25 copay</td>
+              <td>$0 virtual consult</td>
+              <td>Includes annual preventive checkup</td>
+            </tr>
+            <tr>
+              <td>Specialist Consultation</td>
+              <td>$40 copay</td>
+              <td>$40 telehealth</td>
+              <td>Referral status shown in portal</td>
+            </tr>
+            <tr>
+              <td>Generic Prescriptions</td>
+              <td>$10 (30-day)</td>
+              <td>$25 (90-day mail)</td>
+              <td>Auto-refill eligibility indicator</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="hosting">
+      <div class="section-head">
+        <div>
+          <h2>Azure Static Website Notes</h2>
+          <p>Key behavior when serving from Azure Blob Storage.</p>
+        </div>
+      </div>
+      <div class="grid-3">
+        <article class="card feature">
+          <span class="tag">$web Container</span>
+          <h3>Root Upload</h3>
+          <p>Upload <code>index.html</code> to the <code>$web</code> container and set <strong>index.html</strong> as the Index document name.</p>
+        </article>
+        <article class="card feature">
+          <span class="tag">HTTPS Endpoint</span>
+          <h3>Primary Endpoint</h3>
+          <p>Use the generated <code>*.web.core.windows.net</code> HTTPS endpoint for demos; file paths are case-sensitive.</p>
+        </article>
+        <article class="card feature">
+          <span class="tag">Headers &amp; Edge</span>
+          <h3>CDN / Front Door</h3>
+          <p>Static website hosting does not set custom HTTP headers or CORS directly—put Azure Front Door or CDN in front if needed.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container">
+    <span>CarePulse Static Demo • Built for Azure Blob Storage</span>
+    <span>Synthetic sample data for demonstration purposes only</span>
+  </footer>
+
+  <script>
+    const scenarios = {
+      ppo: {
+        badge: "PPO Plan • Preventive",
+        copay: "$0",
+        deductible: "68%",
+        wait: "Next day",
+        network: "In-Network",
+        note: "Annual wellness exam & routine labs covered at 100%."
+      },
+      virtual: {
+        badge: "PPO Plan • Telehealth",
+        copay: "$0",
+        deductible: "68%",
+        wait: "< 15 min",
+        network: "Virtual Care",
+        note: "24/7 on-demand clinician visit with e-prescription support."
+      },
+      rx: {
+        badge: "PPO Plan • Pharmacy",
+        copay: "$10",
+        deductible: "68%",
+        wait: "Same day",
+        network: "Preferred Rx",
+        note: "30-day generic tier-1 fill ready at preferred local pharmacy."
+      }
+    };
+
+    const order = ["ppo", "virtual", "rx"];
+    const tabs = Array.from(document.querySelectorAll(".tab"));
+    const badgeEl = document.getElementById("scenario-badge");
+    const copayEl = document.getElementById("m-copay");
+    const deductibleEl = document.getElementById("m-deductible");
+    const waitEl = document.getElementById("m-wait");
+    const networkEl = document.getElementById("m-network");
+    const noteEl = document.getElementById("m-note");
+    const cycleBtn = document.getElementById("cycle-btn");
+
+    let currentKey = "ppo";
+
+    function applyScenario(key) {
+      const s = scenarios[key];
+      if (!s) return;
+      currentKey = key;
+      badgeEl.textContent = s.badge;
+      copayEl.textContent = s.copay;
+      deductibleEl.textContent = s.deductible;
+      waitEl.textContent = s.wait;
+      networkEl.textContent = s.network;
+      noteEl.textContent = s.note;
+
+      tabs.forEach((tab) => {
+        const active = tab.dataset.scenario === key;
+        tab.classList.toggle("active", active);
+        tab.setAttribute("aria-selected", String(active));
+      });
+    }
+
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => applyScenario(tab.dataset.scenario));
+    });
+
+    cycleBtn.addEventListener("click", () => {
+      const nextIdx = (order.indexOf(currentKey) + 1) % order.length;
+      applyScenario(order[nextIdx]);
+    });
+  </script>
+</body>
+</html>

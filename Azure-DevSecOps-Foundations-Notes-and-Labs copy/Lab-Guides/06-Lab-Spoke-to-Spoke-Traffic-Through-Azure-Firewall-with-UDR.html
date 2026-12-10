@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VEDINC · Day 02 Lab — Create Your First Azure VM and Connect with SSH</title>
-<meta name="description" content="Day 02 hands-on lab: estimate the cost, create a resource group, VNet, subnet and Ubuntu VM in Azure, connect with SSH, verify it and clean up — Azure Portal and Azure CLI steps.">
+<title>VEDINC · Day 06 Lab — Spoke-to-Spoke Traffic Through Azure Firewall with UDR</title>
+<meta name="description" content="Day 06 hands-on lab: build a hub and two spokes, four peerings with forwarded traffic, a Basic Azure Firewall with Firewall Policy, route tables with Virtual appliance next hops, then prove Spoke1 reaches Nginx on Spoke2 only through the firewall — Azure Portal and Azure CLI steps.">
 <script>document.documentElement.classList.add('js');</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -674,6 +674,25 @@ body.present .connector{height:60px}
 .lab-link i{font-style:normal;font-size:.9rem;color:var(--ink-soft)}
 .lab-step .lede{margin:.4rem 0 .2rem}
 .lab-step .table-wrap{margin:.5rem 0}
+.mesh-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:.6rem}
+@media (max-width:640px){.mesh-grid{grid-template-columns:1fr}}
+.mesh-svg{width:100%;height:auto;display:block;background:var(--white);border:2px dashed var(--ink-soft);border-radius:var(--r2)}
+.mesh-svg .ml line{stroke:var(--blue);stroke-width:2;stroke-linecap:round;opacity:.75}
+.mesh-svg .mn circle{fill:var(--yellow-soft);stroke:var(--ink);stroke-width:2.2}
+.mesh-svg .mn circle.hub{fill:var(--yellow)}
+.mesh-svg text{font-family:var(--hand);font-weight:700;font-size:15px;text-anchor:middle;fill:var(--ink)}
+.as-vms{display:grid;grid-template-columns:repeat(5,1fr);gap:.5rem;margin:.8rem 0 .4rem}
+.as-vm{position:relative;overflow:hidden;border:2.2px dashed var(--ink-soft);border-radius:var(--r2);padding:.35rem .4rem .5rem;text-align:center;background:var(--white);opacity:.45;min-height:84px}
+.as-vm.on{border-style:solid;border-color:var(--ink);opacity:1;box-shadow:var(--shadow)}
+.as-vm b{display:block;font-family:var(--hand);font-size:1.3rem;position:relative;z-index:1}
+.as-vm span{font-size:.95rem;position:relative;z-index:1}
+.as-vm i{position:absolute;left:0;right:0;bottom:0;height:var(--h);background:linear-gradient(0deg,rgba(214,40,40,.28),rgba(255,216,77,.35));transition:height .5s}
+@media (max-width:520px){.as-vms{grid-template-columns:repeat(3,1fr)}}
+.pt-hops{list-style:none;padding:0;margin:.6rem 0;display:grid;gap:.3rem}
+.pt-hops li{padding:.3rem .6rem;border:2px solid var(--ink);border-radius:var(--r2);background:var(--white);font-size:.98rem}
+.pt-hops li.ok{border-color:var(--green);background:rgba(34,132,77,.07)}
+.pt-hops li.bad{border-color:var(--red);background:var(--red-soft);font-weight:700}
+#pathTracer .cidr-row label{font-size:1.15rem}
 </style>
 </head>
 <body>
@@ -737,28 +756,34 @@ body.present .connector{height:60px}
   <symbol id="i-check" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><path d="M21 33l8 8 15-17"/></symbol>
   <symbol id="i-mall" viewBox="0 0 64 64"><path d="M6 24l6-14h40l6 14z"/><path d="M6 24c0 5 9 5 9 0 0 5 9 5 9 0 0 5 8 5 8 0 0 5 9 5 9 0 0 5 8 5 8 0 0 5 9 5 9 0"/><path d="M10 28v26h44V28M26 54V38h12v16"/></symbol>
 
+  <symbol id="i-eraser" viewBox="0 0 64 64"><path d="M38 9l17 17-25 25H17L9 43z"/><path d="M27 20l17 17M17 51h38"/></symbol>
 </svg>
 
 <header class="topbar" id="top">
   <div class="topbar-inner">
     <div class="brand">
       <span class="brand-mark">VEDINC</span>
-      <span class="brand-tag">Day 02 Lab · Azure + AWS DevSecOps | AI | AIOps | SRE</span>
+      <span class="brand-tag">Day 06 Lab · Azure + AWS DevSecOps | AI | AIOps | SRE</span>
     </div>
     <nav aria-label="Lab progress">
       <ol class="phases" id="phases">
         <li><button class="phase" type="button" data-goto="prepare">PREPARE</button></li>
         <li class="phase-arrow" aria-hidden="true">→</li>
-        <li><button class="phase" type="button" data-goto="build">BUILD</button></li>
+        <li><button class="phase" type="button" data-goto="net">NETWORKS</button></li>
         <li class="phase-arrow" aria-hidden="true">→</li>
-        <li><button class="phase" type="button" data-goto="connect">CONNECT</button></li>
+        <li><button class="phase" type="button" data-goto="fw">FIREWALL</button></li>
+        <li class="phase-arrow" aria-hidden="true">→</li>
+        <li><button class="phase" type="button" data-goto="route">ROUTES</button></li>
+        <li class="phase-arrow" aria-hidden="true">→</li>
+        <li><button class="phase" type="button" data-goto="prove">RULES &amp; PROOF</button></li>
         <li class="phase-arrow" aria-hidden="true">→</li>
         <li><button class="phase" type="button" data-goto="clean">CLEAN UP</button></li>
       </ol>
     </nav>
     <div class="actions">
-      <a class="back-link" href="../Azure-VMs-Pricing-Ports-and-NSG.html">← Concept notes</a>
-      <a class="back-link" href="Lab-Web-VM-and-Private-DB-VM-Secured-with-NSG.html">Day 3 Lab →</a>
+      <a class="back-link" href="05-Lab-Golden-Image-VM-Scale-Set-Load-Balancer-and-Autoscale.html">← Scale Set Lab</a>
+      <a class="back-link" href="../06-Azure-Landing-Zone-Hub-and-Spoke-Azure-Firewall-and-UDR.html">Concept notes</a>
+      <a class="back-link" href="07-Lab-Image-Classification-with-ResNet-50-on-Azure-CPU-VM-vs-GPU-VM.html">Day 7 Lab →</a>
       <button class="btn primary" type="button" id="btnJourney">▶ Play the Lab Story</button>
       <button class="btn warn" type="button" id="btnPresent" aria-pressed="false">⛶ Presentation Mode</button>
     </div>
@@ -771,221 +796,283 @@ body.present .connector{height:60px}
 <main id="main">
 
 <section class="hero" id="hero" data-slide data-nav="Start">
-  <svg class="doodle hide-sm" style="left:-2%;top:40px;width:74px;--rot:-8deg" aria-hidden="true"><use href="#i-server" class="rough"/></svg>
-  <svg class="doodle r hide-sm" style="right:0;top:20px;width:66px;--rot:6deg;animation-delay:-2s" aria-hidden="true"><use href="#i-term" class="rough"/></svg>
-  <svg class="doodle k hide-sm" style="left:4%;top:300px;width:64px;--rot:10deg;animation-delay:-4s" aria-hidden="true"><use href="#i-net" class="rough"/></svg>
-  <svg class="doodle hide-sm" style="right:5%;top:280px;width:78px;--rot:-4deg;animation-delay:-1s" aria-hidden="true"><use href="#i-calc" class="rough"/></svg>
+  <svg class="doodle hide-sm" style="left:-2%;top:40px;width:74px;--rot:-8deg" aria-hidden="true"><use href="#i-wall" class="rough"/></svg>
+  <svg class="doodle r hide-sm" style="right:0;top:20px;width:66px;--rot:6deg;animation-delay:-2s" aria-hidden="true"><use href="#i-sign" class="rough"/></svg>
+  <svg class="doodle k hide-sm" style="left:4%;top:300px;width:64px;--rot:10deg;animation-delay:-4s" aria-hidden="true"><use href="#i-hier" class="rough"/></svg>
+  <svg class="doodle hide-sm" style="right:5%;top:280px;width:78px;--rot:-4deg;animation-delay:-1s" aria-hidden="true"><use href="#i-server" class="rough"/></svg>
 
-  <p><span class="day-badge">DAY 02 · LAB GUIDE</span></p>
-  <p class="sec-kicker">Hands-on · Architecture 1 · about 45 minutes</p>
-  <h1 class="d1">Create Your First <span class="hl">Azure VM</span> &amp; <span class="scribble red">Connect with SSH</span></h1>
-  <p class="sub"><span>Receive a request</span> <span>price it, build it</span> <span>log in, clean up</span></p>
-  <p class="support">The pediatrics team at <b>United Health Group (UHG)</b> needs a server for the hospital's web front end: <b>2 vCPU, 4 GB RAM, a 30 GB disk and a public IP</b>. You are the cloud engineer who receives that request. In this lab you deliver it the professional way — and then remove it so nothing keeps billing.</p>
+  <p><span class="day-badge">DAY 06 · LAB GUIDE</span></p>
+  <p class="sec-kicker">Hands-on · about 90 minutes · the firewall bills every hour</p>
+  <h1 class="d1">Spoke-to-Spoke Traffic Through <span class="hl">Azure Firewall</span> with <span class="scribble red">UDRs</span></h1>
+  <p class="sub"><span>One hub, two spokes</span> <span>no spoke peering</span> <span>every packet through the firewall</span></p>
+  <p class="support">UHG's Insurance spoke must call a service in the Hospitals spoke — but security insists every spoke-to-spoke flow goes through the central firewall. You'll build the hub and spokes, deploy <b>Azure Firewall</b>, write the <b>route tables</b>, watch the firewall's <b>default deny</b> block the traffic, then allow it and prove it with <code>curl</code>.</p>
   <ul class="stats" aria-label="Lab facts">
-    <li><b>45</b> minutes</li><li><b>9</b> steps</li><li><b>&lt; $0.25</b> if deleted within the hour</li>
+    <li><b>90</b> minutes</li><li><b>15</b> steps</li><li><b>~$0.55</b> an hour while it runs</li>
   </ul>
   <div class="hero-pipe reveal">
     <div class="board tape">
       <span class="pipe-label">what you will do — click any WHY?</span>
-      <ol class="flow flow--h flow--hero" data-why data-flow="Naming Convention@tag &gt; Pricing Calculator@calc &gt; Resource Group@blocks &gt; VNet@net &gt; Subnet@dots &gt; *Virtual Machine@server &gt; Public IP@pin &gt; SSH@term &gt; !Cleanup"></ol>
+      <ol class="flow flow--h flow--hero" data-why data-flow="Hub@hier &gt; Spoke@net &gt; VNet Peering@loop &gt; Forwarded Traffic@door &gt; *Azure Firewall@wall &gt; UDR@sign &gt; Return Route@loop &gt; Effective Routes@search &gt; ^Firewall Policy@shield &gt; !Cleanup"></ol>
     </div>
   </div>
 </section>
 
-<div class="stage-divider reveal" id="partA" data-phase="prepare" data-nav="A · Prepare" data-slide><span class="sd-num">PART A</span><span class="sd-name">Prepare</span><span class="sd-sec">Know what you'll build before you build it</span></div>
+<div class="stage-divider reveal" id="partA" data-phase="prepare" data-nav="A · Prepare" data-slide><span class="sd-num">PART A</span><span class="sd-name">Prepare</span><span class="sd-sec">The plan, the names and the picture</span></div>
 
 <section class="board wide reveal" id="before" data-slide data-phase="prepare" data-nav="Before You Start">
   <p class="sec-kicker">before you start</p>
   <h2 class="sec-title">What you need</h2>
   <div class="diagram-row">
     <ul class="check">
-      <li>An Azure subscription (the free account with $200 credit is enough)</li>
-      <li>A browser signed in to <code>portal.azure.com</code></li>
-      <li>A terminal: Mac Terminal, or Windows Command Prompt / PowerShell</li>
-      <li>Optional: Azure Cloud Shell (Bash) for the CLI column</li>
-      <li>Helpful reading: the <a href="../Azure-VMs-Pricing-Ports-and-NSG.html#series">VM series</a> and <a href="../Azure-VMs-Pricing-Ports-and-NSG.html#billing">what still bills</a> cards</li>
+      <li>The VNet peering lab done</li>
+      <li>An Azure subscription (pick it with <code>az account set --subscription "&lt;name&gt;"</code>)</li>
+      <li>Azure CLI (<code>az version</code>) in PowerShell, or Azure Cloud Shell</li>
+      <li>An SSH client — Windows 10/11 has <code>ssh</code> built in</li>
+      <li>Optional: <code>az extension add --name azure-firewall</code></li>
+      <li>Read first: <a href="../06-Azure-Landing-Zone-Hub-and-Spoke-Azure-Firewall-and-UDR.html#udr">UDRs</a>, <a href="../06-Azure-Landing-Zone-Hub-and-Spoke-Azure-Firewall-and-UDR.html#forwarded">forwarded traffic</a>, <a href="../06-Azure-Landing-Zone-Hub-and-Spoke-Azure-Firewall-and-UDR.html#symmetric">the return route</a></li>
     </ul>
     <div class="sticky warn" style="display:block">COST SAFETY
       <ul class="check" style="font-size:1.2rem">
-        <li>The VM, its disk and its public IP bill every second they exist</li>
-        <li>Do the whole lab in one sitting</li>
-        <li>Step 9 (delete the resource group) is not optional</li>
+        <li>Azure Firewall Basic ≈ $0.40 / hour + 2 public IPs</li>
+        <li>3 × B2s VMs ≈ $0.04 / hour each</li>
+        <li>Left running for a month: ~$400 — delete all 3 RGs (step 15)</li>
       </ul>
     </div>
   </div>
-  <p class="col-title">Values used in this guide</p>
-  <p class="lede">Replace <b>UHG</b> with your own application wherever you see it — the steps stay the same.</p>
-  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Item</th><th scope="col">Value</th><th scope="col">Why this value</th></tr></thead><tbody>
-    <tr><th scope="row">Resource group</th><td><code>UHG-RG</code></td><td>One container for everything; one delete at the end</td></tr>
-    <tr><th scope="row">Region</th><td>West US</td><td>Closest to the (imaginary) head office in California</td></tr>
-    <tr><th scope="row">Virtual network</th><td><code>uhg-vnet</code> · 10.0.0.0/16</td><td>A private network with 65,536 addresses</td></tr>
-    <tr><th scope="row">Subnet</th><td><code>webapps</code> · 10.0.1.0/24</td><td>A slice for web servers — 251 usable addresses</td></tr>
-    <tr><th scope="row">VM name</th><td><code>USWEBPRPEA001</code></td><td>US · web · production · pediatrics · server 001</td></tr>
-    <tr><th scope="row">Size · image</th><td>Standard_B2s · Ubuntu Server 24.04 LTS</td><td>2 vCPU / 4 GB at low cost; a general web server</td></tr>
-    <tr><th scope="row">Admin user</th><td><code>devopsuser</code> + a strong password</td><td>Password login keeps this first lab simple</td></tr>
+  <p class="col-title">Names and ranges — use them exactly (region East US)</p>
+  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Resource group</th><th scope="col">VNet · range</th><th scope="col">Subnets</th><th scope="col">Other resources</th></tr></thead><tbody>
+    <tr><th scope="row">RG-HUB</th><td>HUB-VNET · 10.0.0.0/16</td><td>HUB-VM-SUBNET 10.0.1.0/24 · <code>AzureFirewallSubnet</code> 10.0.10.0/24 · <code>AzureFirewallManagementSubnet</code> 10.0.20.0/26</td><td>HUB-VM-01 · HUB-AZFW (Basic) · BasicPolicy · AZFW-PIP</td></tr>
+    <tr><th scope="row">RG-SPOKE1</th><td>SPOKE1-VNET · 10.1.0.0/16</td><td>SPOKE1-VM-SUBNET 10.1.1.0/24</td><td>SPOKE1-VM-01 (client) · RT-SPOKE1</td></tr>
+    <tr><th scope="row">RG-SPOKE2</th><td>SPOKE2-VNET · 10.2.0.0/16</td><td>SPOKE2-VM-SUBNET 10.2.1.0/24</td><td>SPOKE2-VM-01 (Nginx server) · RT-SPOKE2</td></tr>
   </tbody></table></div>
+  <p class="mini">One resource group per network mirrors real organisations, where different teams own the hub and each spoke. VMs: Ubuntu 22.04 · Standard_B2s · user <code>azureuser</code> · SSH keys · a public IP each (lab convenience only — production uses Bastion).</p>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
-<section class="board wide reveal" id="arch1" data-slide data-phase="prepare" data-nav="★ What You'll Build">
+<section class="board wide reveal" id="arch6" data-slide data-phase="prepare" data-nav="★ What You'll Build">
   <p class="sec-kicker">the target architecture</p>
-  <h2 class="sec-title">What you'll build — <span class="scribble">one public web VM</span></h2>
+  <h2 class="sec-title">What you'll build — <span class="scribble">transit through the hub</span></h2>
   <p class="lede">Click (or Tab + Enter) any component to see <b>Why? What? How? Example? Interview?</b></p>
   <div class="arch-grid">
     <div class="arch-scroll">
-<svg class="drawing arch" viewBox="0 0 1000 560" role="group" aria-label="Day 2 architecture. Each component is a button that shows its details.">
-  <g class="hot" data-hot="laptop"><use href="#i-laptop" x="30" y="200" width="90" height="90"/><text x="75" y="310">Your laptop</text><text x="75" y="332" class="s">ssh devopsuser@IP</text></g>
-  <g class="hot" data-hot="rg"><g class="sk"><rect x="200" y="40" width="770" height="490" rx="24" style="fill:rgba(255,216,77,.08)"/></g><text x="230" y="76" class="l">Resource group · UHG-RG</text></g>
-  <g class="hot" data-hot="vnet"><g class="sk"><rect class="dash" x="240" y="100" width="690" height="400" rx="20" style="fill:rgba(29,78,216,.035)"/></g><text x="264" y="130" class="b l">VNet · uhg-vnet · 10.0.0.0/16 · West US</text></g>
-  <g class="hot" data-hot="subnet"><g class="sk"><rect class="fw" x="290" y="160" width="330" height="310" rx="16"/></g><text x="310" y="190" class="s l">Subnet · webapps · 10.0.1.0/24</text></g>
-  <g class="hot" data-hot="vm"><g class="sk"><rect class="fb" x="340" y="250" width="230" height="110" rx="14"/></g><use href="#i-server" x="356" y="262" width="54" height="54"/><text x="490" y="290" style="font-size:19px">USWEBPRPEA001</text><text x="490" y="316" class="s">B2s · Ubuntu · 10.0.1.4</text><text x="455" y="346" class="s">OS disk 30 GB</text></g>
-  <g class="hot" data-hot="pip"><g class="sk"><rect class="fy" x="300" y="390" width="140" height="56" rx="12"/></g><text x="370" y="416" style="font-size:18px">Public IP</text><text x="370" y="436" class="s" style="font-size:14px">static · Standard</text></g>
-  <g class="hot" data-hot="nsga"><use href="#i-shield" x="452" y="392" width="44" height="44"/><text x="502" y="412" class="r l" style="font-size:16px">NSG on NIC</text><text x="502" y="432" class="s l" style="font-size:13px">SSH 22 · prio 300</text></g>
-  <g class="hot" data-hot="calc"><g class="sk"><rect class="fw" x="680" y="180" width="220" height="100" rx="14"/></g><use href="#i-calc" x="692" y="196" width="50" height="50"/><text x="820" y="216" style="font-size:18px">Estimate</text><text x="820" y="240" class="s" style="font-size:15px">≈ $36.72 / month</text><text x="820" y="262" class="s" style="font-size:14px">approved by email</text></g>
-  <g class="hot" data-hot="tagsA"><g class="sk"><rect class="fy" x="680" y="320" width="220" height="110" rx="14"/></g><text x="790" y="350" style="font-size:18px">Name + tags</text><text x="790" y="376" class="s" style="font-size:14px">US · WEB · PR · PEA · 001</text><text x="790" y="398" class="s" style="font-size:14px">owner · cost-center · env</text></g>
-  <g class="sk rough"><path d="M122 244 C 200 240, 250 420, 296 418" marker-end="url(#ah)"/><path d="M420 388 L 430 364" marker-end="url(#ah)"/></g>
-  <text x="128" y="380" class="s l" style="font-size:14px">SSH · TCP 22</text>
+<svg class="drawing arch" viewBox="0 0 1000 660" role="group" aria-label="Day 6 architecture: a hub VNet with Azure Firewall peered to two spoke VNets; route tables send spoke-to-spoke traffic through the firewall; the spokes are not peered with each other. Each component is a button that shows its details.">
+  <g class="hot" data-hot="admin6"><use href="#i-laptop" x="20" y="40" width="80" height="80"/><text x="60" y="140">Admin</text><text x="60" y="160" class="s" style="font-size:13px">portal · CLI · SSH</text></g>
+  <g class="hot" data-hot="hub6"><g class="sk"><rect class="dash" x="250" y="20" width="500" height="275" rx="20" style="fill:rgba(29,78,216,.035)"/></g><text x="270" y="48" class="b l" style="font-size:18px">HUB-VNET · 10.0.0.0/16 · RG-HUB</text></g>
+  <g class="hot" data-hot="hubvm6"><g class="sk"><rect class="fw" x="270" y="70" width="150" height="80" rx="12"/></g><use href="#i-server" x="278" y="80" width="34" height="34"/><text x="365" y="102" style="font-size:16px">HUB-VM-01</text><text x="345" y="134" class="s" style="font-size:12px">HUB-VM-SUBNET 10.0.1.0/24</text></g>
+  <g class="hot" data-hot="fw6"><g class="sk"><rect class="fy" x="435" y="70" width="170" height="125" rx="14"/></g><use href="#i-wall" x="447" y="80" width="40" height="40"/><text x="545" y="102" style="font-size:17px">Azure Firewall</text><text x="545" y="124" class="s" style="font-size:13px">HUB-AZFW · Basic</text><text x="520" y="152" class="r" style="font-size:20px">10.0.10.4</text><text x="520" y="180" class="s" style="font-size:12px">AzureFirewallSubnet /24</text></g>
+  <g class="hot" data-hot="policy6"><g class="sk"><rect class="fw" x="620" y="70" width="115" height="80" rx="12"/></g><text x="677" y="98" style="font-size:15px">BasicPolicy</text><text x="677" y="118" class="s" style="font-size:12px">allow 10.1 ↔ 10.2</text><text x="677" y="136" class="s" style="font-size:12px">default: deny</text></g>
+  <g class="hot" data-hot="mgmt6"><g class="sk"><rect class="fw" x="435" y="210" width="300" height="60" rx="12"/></g><text x="585" y="236" style="font-size:14px">AzureFirewallManagementSubnet</text><text x="585" y="256" class="s" style="font-size:12px">10.0.20.0/26 · management NIC (Basic SKU)</text></g>
+  <g class="hot" data-hot="spoke16"><g class="sk"><rect class="dash" x="20" y="380" width="410" height="262" rx="20" style="fill:rgba(29,78,216,.035)"/></g><text x="40" y="408" class="b l" style="font-size:17px">SPOKE1-VNET · 10.1.0.0/16 · RG-SPOKE1</text>
+    <g class="sk"><rect class="fb" x="45" y="425" width="210" height="90" rx="12"/></g><use href="#i-server" x="55" y="437" width="38" height="38"/><text x="170" y="460" style="font-size:16px">SPOKE1-VM-01</text><text x="170" y="484" class="s" style="font-size:13px">10.1.1.4 · client</text><text x="150" y="505" class="s" style="font-size:12px">SPOKE1-VM-SUBNET 10.1.1.0/24</text></g>
+  <g class="hot" data-hot="rt16"><g class="sk"><rect class="fy" x="45" y="535" width="370" height="90" rx="12"/></g><use href="#i-sign" x="55" y="548" width="38" height="38"/><text x="250" y="566" style="font-size:16px">RT-SPOKE1 · TO-SPOKE2</text><text x="250" y="590" class="s" style="font-size:14px">10.2.0.0/16 → Virtual appliance</text><text x="250" y="611" class="r" style="font-size:15px">next hop 10.0.10.4</text></g>
+  <g class="hot" data-hot="spoke26"><g class="sk"><rect class="dash" x="570" y="380" width="410" height="262" rx="20" style="fill:rgba(29,78,216,.035)"/></g><text x="590" y="408" class="b l" style="font-size:17px">SPOKE2-VNET · 10.2.0.0/16 · RG-SPOKE2</text>
+    <g class="sk"><rect class="fr" x="595" y="425" width="210" height="90" rx="12"/></g><use href="#i-server" x="605" y="437" width="38" height="38"/><text x="720" y="460" style="font-size:16px">SPOKE2-VM-01</text><text x="720" y="484" class="s" style="font-size:13px">10.2.1.4 · Nginx :80</text><text x="700" y="505" class="s" style="font-size:12px">SPOKE2-VM-SUBNET 10.2.1.0/24</text></g>
+  <g class="hot" data-hot="rt26"><g class="sk"><rect class="fy" x="595" y="535" width="370" height="90" rx="12"/></g><use href="#i-sign" x="605" y="548" width="38" height="38"/><text x="800" y="566" style="font-size:16px">RT-SPOKE2 · TO-SPOKE1</text><text x="800" y="590" class="s" style="font-size:14px">10.1.0.0/16 → Virtual appliance</text><text x="800" y="611" class="r" style="font-size:15px">next hop 10.0.10.4 (return)</text></g>
+  <g class="hot" data-hot="peer6"><g class="sk"><path d="M300 295 L 220 378"/><path d="M700 295 L 780 378"/><rect class="fw" x="110" y="318" width="170" height="38" rx="10"/><rect class="fw" x="720" y="318" width="170" height="38" rx="10"/></g><text x="195" y="342" class="s" style="font-size:13px;fill:#1c1f26">peering · fwd traffic ON</text><text x="805" y="342" class="s" style="font-size:13px;fill:#1c1f26">peering · fwd traffic ON</text></g>
+  <g class="hot" data-hot="nopeer6"><g class="sk"><path d="M262 470 L 590 470" stroke-dasharray="8 7" style="stroke:#d62828"/><rect class="fr" x="355" y="448" width="140" height="44" rx="10"/></g><text x="425" y="476" class="r" style="font-size:15px">✗ no direct peering</text></g>
+  <g class="sk rough">
+    <path d="M150 422 C 150 300, 330 220, 431 165" marker-end="url(#ahb)" style="stroke:#1d4ed8"/>
+    <path d="M607 150 C 790 160, 830 300, 760 421" marker-end="url(#ahb)" style="stroke:#1d4ed8"/>
+  </g>
+  <text x="330" y="250" class="b" style="font-size:13px">① to 10.2.1.4</text>
+  <text x="880" y="250" class="b" style="font-size:13px">② allowed → Spoke2</text>
 </svg></div>
-    <aside class="info-panel" id="archInfo1" aria-live="polite"><p class="hint">👆 Pick a component in the diagram above.</p><p class="mini">Start with the <b>Resource group</b>, then follow the build order: RG → VNet → Subnet → VM → Public IP → NSG.</p></aside>
+    <aside class="info-panel" aria-live="polite"><p class="hint">👆 Pick a component in the diagram above.</p><p class="mini">Follow the blue path: SPOKE1-VM-01 → <b>RT-SPOKE1</b> → <b>Azure Firewall 10.0.10.4</b> → (policy allows) → SPOKE2-VM-01. The reply returns via <b>RT-SPOKE2</b>.</p></aside>
   </div>
+
 </section>
 <div class="connector" aria-hidden="true"></div>
 
-<section class="board wide reveal" id="stepsA" data-slide data-phase="prepare" data-nav="Steps 1–2">
-  <p class="sec-kicker">part A · steps 1–2</p>
-  <h2 class="sec-title">Name it and price it — <span class="scribble">before you create it</span></h2>
-<div class="lab-step"><h4><span class="n">1</span>Choose the name</h4>
-  <p class="lede">A professional never creates “test-vm-1”. Build the name from your organisation's naming convention so anyone can tell what the server is.</p>
-  <div class="lab-cols"><div><h5>Do this</h5><ul><li>Write down: location (2) · workload type (3) · environment (2) · department (3) · number (3).</li><li>UHG example: <code>US</code> + <code>WEB</code> + <code>PR</code> + <code>PEA</code> + <code>001</code> = <code>USWEBPRPEA001</code>.</li><li>Try the <a href="../Azure-VMs-Pricing-Ports-and-NSG.html#naming">name builder</a> in the notes.</li></ul></div></div>
-  <p class="expect"><b>Checkpoint:</b> you can explain every character of your VM's name.</p></div>
-<div class="lab-step"><h4><span class="n">2</span>Estimate the monthly cost</h4>
-  <p class="lede">Nobody approves a VM without a number. In a real job you would mail this estimate to the business owner and application owner and wait for their approval.</p>
-  <div class="lab-cols"><div><h5>Azure Pricing Calculator</h5><ul><li>Search “Azure pricing calculator” → Products → <b>Virtual Machines</b> → Add to estimate.</li><li>Region West US · OS Linux · Ubuntu · Tier Standard · Category: All · Series B · <b>B2s</b> (2 vCPU, 4 GB) · 1 VM · 730 hours · Pay as you go.</li><li>Managed disks: 1 × 32 GiB (the smallest size covering 30 GB).</li><li>Add <b>IP Addresses</b> → 1 static public IPv4.</li><li>Change hours to <b>1</b> to see what this lab really costs you.</li></ul></div></div>
-  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Line item</th><th scope="col">Approx. per month (730 hours)</th></tr></thead><tbody>
-    <tr><th scope="row">B2s Linux VM</th><td>≈ $32.56</td></tr><tr><th scope="row">32 GiB managed disk</th><td>≈ $1.54</td></tr><tr><th scope="row">Static public IP</th><td>≈ $2–4</td></tr><tr><th scope="row">VNet + subnet</th><td>free</td></tr><tr><th scope="row">Total</th><td><b class="red">≈ $37 a month · ≈ $0.05 an hour</b></td></tr>
+<div class="stage-divider reveal" id="partB" data-phase="net" data-nav="B · Networks" data-slide><span class="sd-num">PART B</span><span class="sd-name">Networks, VMs and Peerings</span><span class="sd-sec">Three VNets, three VMs, four peerings</span></div>
+
+<section class="board wide reveal" id="stepsB" data-slide data-phase="net" data-nav="Steps 1–4">
+  <p class="sec-kicker">part B · steps 1–4</p>
+  <h2 class="sec-title">Lay out the <span class="scribble">hub and spokes</span></h2>
+  <p class="mini">The CLI commands below are one-liners with literal names, so they work the same in PowerShell and Bash. Only step 4 and step 6 use variables — both syntaxes are shown.</p>
+<div class="lab-step"><h4><span class="n">1</span>Create the three resource groups</h4>
+  <p class="lede">One per network — the hub team and each spoke team own their own group.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Resource groups → Create → <code>RG-HUB</code>, East US. Repeat for <code>RG-SPOKE1</code> and <code>RG-SPOKE2</code>.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>PowerShell / Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>az group create --name RG-HUB --location eastus
+az group create --name RG-SPOKE1 --location eastus
+az group create --name RG-SPOKE2 --location eastus
+az group list -o table</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> three groups, East US, Succeeded.</p></div>
+<div class="lab-step"><h4><span class="n">2</span>Create the VNets and subnets</h4>
+  <p class="lede">Non-overlapping ranges (10.0, 10.1, 10.2), and the two firewall subnets in the hub — names exactly as Azure requires.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Virtual networks → Create → RG-HUB · <code>HUB-VNET</code> · 10.0.0.0/16 · subnets HUB-VM-SUBNET 10.0.1.0/24, <code>AzureFirewallSubnet</code> 10.0.10.0/24, <code>AzureFirewallManagementSubnet</code> 10.0.20.0/26.</li><li>RG-SPOKE1 · <code>SPOKE1-VNET</code> 10.1.0.0/16 · SPOKE1-VM-SUBNET 10.1.1.0/24.</li><li>RG-SPOKE2 · <code>SPOKE2-VNET</code> 10.2.0.0/16 · SPOKE2-VM-SUBNET 10.2.1.0/24.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>PowerShell / Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>az network vnet create --resource-group RG-HUB --name HUB-VNET --location eastus --address-prefixes 10.0.0.0/16 --subnet-name HUB-VM-SUBNET --subnet-prefixes 10.0.1.0/24
+az network vnet subnet create --resource-group RG-HUB --vnet-name HUB-VNET --name AzureFirewallSubnet --address-prefixes 10.0.10.0/24
+az network vnet subnet create --resource-group RG-HUB --vnet-name HUB-VNET --name AzureFirewallManagementSubnet --address-prefixes 10.0.20.0/26
+az network vnet create --resource-group RG-SPOKE1 --name SPOKE1-VNET --location eastus --address-prefixes 10.1.0.0/16 --subnet-name SPOKE1-VM-SUBNET --subnet-prefixes 10.1.1.0/24
+az network vnet create --resource-group RG-SPOKE2 --name SPOKE2-VNET --location eastus --address-prefixes 10.2.0.0/16 --subnet-name SPOKE2-VM-SUBNET --subnet-prefixes 10.2.1.0/24
+az network vnet subnet list -g RG-HUB --vnet-name HUB-VNET -o table</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> HUB-VNET lists HUB-VM-SUBNET, AzureFirewallSubnet and AzureFirewallManagementSubnet.</p></div>
+<div class="lab-step"><h4><span class="n">3</span>Create the three VMs</h4>
+  <p class="lede">SPOKE1-VM-01 is the client, SPOKE2-VM-01 will run Nginx, HUB-VM-01 is a test machine in the hub. Each goes into <b>its own</b> VNet and subnet.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>For each VM: Ubuntu Server 22.04 LTS · Standard_B2s · SSH public key, user <code>azureuser</code> · allow SSH (22) · public IP: new (Standard).</li><li>HUB-VM-01 → RG-HUB / HUB-VNET / HUB-VM-SUBNET · SPOKE1-VM-01 → RG-SPOKE1 / SPOKE1-VNET / <b>SPOKE1-VM-SUBNET</b> · SPOKE2-VM-01 → RG-SPOKE2 / SPOKE2-VNET / <b>SPOKE2-VM-SUBNET</b>.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>PowerShell / Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>az vm create --resource-group RG-HUB --name HUB-VM-01 --location eastus --image Ubuntu2204 --size Standard_B2s --admin-username azureuser --generate-ssh-keys --vnet-name HUB-VNET --subnet HUB-VM-SUBNET --public-ip-sku Standard
+az vm create --resource-group RG-SPOKE1 --name SPOKE1-VM-01 --location eastus --image Ubuntu2204 --size Standard_B2s --admin-username azureuser --generate-ssh-keys --vnet-name SPOKE1-VNET --subnet SPOKE1-VM-SUBNET --public-ip-sku Standard
+az vm create --resource-group RG-SPOKE2 --name SPOKE2-VM-01 --location eastus --image Ubuntu2204 --size Standard_B2s --admin-username azureuser --generate-ssh-keys --vnet-name SPOKE2-VNET --subnet SPOKE2-VM-SUBNET --public-ip-sku Standard
+az vm list -o table</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> three VMs running. <code>az vm create</code> also creates an NSG per VM allowing SSH; its default rules allow traffic from the virtual network (including peered ranges and UDR prefixes).</p></div>
+<div class="lab-step"><h4><span class="n">4</span>Create four peerings — with forwarded traffic allowed</h4>
+  <p class="lede">Hub ↔ Spoke1 and Hub ↔ Spoke2, both directions, with <b>allow forwarded traffic</b> on all four. <b>Do not</b> peer Spoke1 with Spoke2 — that would bypass the firewall.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>HUB-VNET → Peerings → + Add → remote: <code>SPOKE1-VNET</code> (link name SPOKE1-TO-HUB) · local link name HUB-TO-SPOKE1.</li><li>On <b>both</b> sides tick: allow access <b>and</b> allow ‘…’ to receive <b>forwarded traffic</b>. Add.</li><li>Repeat for SPOKE2-VNET (SPOKE2-TO-HUB / HUB-TO-SPOKE2).</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>PowerShell (Bash: drop the $ on the left — HUB_VNET_ID=$(az …))</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>$HUB_VNET_ID = az network vnet show -g RG-HUB -n HUB-VNET --query id -o tsv
+$SPOKE1_VNET_ID = az network vnet show -g RG-SPOKE1 -n SPOKE1-VNET --query id -o tsv
+$SPOKE2_VNET_ID = az network vnet show -g RG-SPOKE2 -n SPOKE2-VNET --query id -o tsv
+
+az network vnet peering create --resource-group RG-HUB --vnet-name HUB-VNET --name HUB-TO-SPOKE1 --remote-vnet $SPOKE1_VNET_ID --allow-vnet-access --allow-forwarded-traffic
+az network vnet peering create --resource-group RG-SPOKE1 --vnet-name SPOKE1-VNET --name SPOKE1-TO-HUB --remote-vnet $HUB_VNET_ID --allow-vnet-access --allow-forwarded-traffic
+az network vnet peering create --resource-group RG-HUB --vnet-name HUB-VNET --name HUB-TO-SPOKE2 --remote-vnet $SPOKE2_VNET_ID --allow-vnet-access --allow-forwarded-traffic
+az network vnet peering create --resource-group RG-SPOKE2 --vnet-name SPOKE2-VNET --name SPOKE2-TO-HUB --remote-vnet $HUB_VNET_ID --allow-vnet-access --allow-forwarded-traffic
+
+az network vnet peering list -g RG-HUB --vnet-name HUB-VNET --query "[].{Name:name, State:peeringState, Forwarded:allowForwardedTraffic}" -o table</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> every peering <code>Connected</code> with <code>Forwarded = True</code> (check the spoke VNets too). The VNets are in different resource groups, so the CLI needs the remote VNet's full resource ID.</p></div>
+</section>
+<div class="connector" aria-hidden="true"></div>
+
+<div class="stage-divider reveal" id="partC" data-phase="fw" data-nav="C · Firewall" data-slide><span class="sd-num">PART C</span><span class="sd-name">Deploy Azure Firewall</span><span class="sd-sec">The checkpoint in the hub</span></div>
+
+<section class="board wide reveal" id="stepsC" data-slide data-phase="fw" data-nav="Steps 5–6">
+  <p class="sec-kicker">part C · steps 5–6</p>
+  <h2 class="sec-title">Put the <span class="scribble">checkpoint</span> in the hub</h2>
+<div class="lab-step"><h4><span class="n">5</span>Create the firewall (Portal)</h4>
+  <p class="lede">A Basic firewall with a new Firewall Policy, in HUB-VNET. Start it now — it takes 10–20 minutes.</p>
+  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Firewalls → Create · Basics</th><th scope="col">Value</th></tr></thead><tbody>
+    <tr><th scope="row">Resource group · name · region</th><td><code>RG-HUB</code> · <code>HUB-AZFW</code> · East US</td></tr>
+    <tr><th scope="row">Availability zone</th><td>None (fine for the lab)</td></tr>
+    <tr><th scope="row">Firewall SKU</th><td><b>Basic</b></td></tr>
+    <tr><th scope="row">Firewall management</th><td>Use a Firewall Policy → <b>Add new</b>: <code>BasicPolicy</code>, East US, policy tier Basic</td></tr>
+    <tr><th scope="row">Virtual network</th><td>Use existing → <code>HUB-VNET</code> (it finds both firewall subnets)</td></tr>
+    <tr><th scope="row">Public IP address</th><td>Add new → <code>AZFW-PIP</code> (Standard, static)</td></tr>
+    <tr><th scope="row">Management public IP address</th><td>Add new → e.g. <code>AZFW-MGMT-PIP</code> — required for the Basic SKU's management NIC</td></tr>
   </tbody></table></div>
-  <p class="expect"><b>Checkpoint:</b> a screenshot of your estimate. Prices change and vary by region — your numbers may differ slightly.</p></div>
+  <p class="expect"><b>Checkpoint:</b> Review + create → Create. Deployment succeeds after 10–20 minutes.</p></div>
+<div class="lab-step"><h4><span class="n">6</span>Read the firewall's private IP</h4>
+  <p class="lede">This address — not the public IP — is the next hop in both route tables. It's usually 10.0.10.4, but <b>always use the value from your own deployment</b>.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Firewalls → HUB-AZFW → Overview → <b>Private IP</b>.</li><li>Also check: Firewall policy = BasicPolicy.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>PowerShell (Bash: FW_PRIVATE_IP=$(az …))</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>$FW_PRIVATE_IP = az network firewall show -g RG-HUB -n HUB-AZFW --query "ipConfigurations[0].privateIPAddress" -o tsv
+$FW_PRIVATE_IP</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> an address in 10.0.10.0/24 — the guide uses 10.0.10.4; replace it below if yours differs.</p></div>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
-<div class="stage-divider reveal" id="partB" data-phase="build" data-nav="B · Build" data-slide><span class="sd-num">PART B</span><span class="sd-name">Build</span><span class="sd-sec">Resource group → VNet → subnet → VM, in that order</span></div>
+<div class="stage-divider reveal" id="partD" data-phase="route" data-nav="D · Routes" data-slide><span class="sd-num">PART D</span><span class="sd-name">Route Tables</span><span class="sd-sec">Force both directions through the firewall</span></div>
 
-<section class="board wide reveal" id="stepsB" data-slide data-phase="build" data-nav="Steps 3–6">
-  <p class="sec-kicker">part B · steps 3–6</p>
-  <h2 class="sec-title">Build it <span class="scribble">in the right order</span></h2>
-  <p class="mini">Each step shows the Azure Portal way and the same thing in Azure CLI (Cloud Shell → Bash). Use either. Image aliases such as <code>Ubuntu2404</code> change over time — list them with <code>az vm image list -o table</code>.</p>
-<div class="lab-step"><h4><span class="n">3</span>Create the resource group</h4>
-  <p class="lede">The resource group is a logical folder for everything in this lab. Its region only stores metadata — the resources inside can live elsewhere.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Search <b>Resource groups</b> → <b>Create</b>.</li><li>Subscription: yours · Resource group: <code>UHG-RG</code> · Region: any.</li><li>Tags (optional): <code>app=uhg</code>, <code>env=prod</code> → Review + create → Create.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>RG=UHG-RG
-LOC=westus
-az group create --name $RG --location $LOC --tags app=uhg env=prod requested-by=pediatrics</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> UHG-RG appears under Resource groups (<code>"provisioningState": "Succeeded"</code> in the CLI).</p></div>
-<div class="lab-step"><h4><span class="n">4</span>Create the virtual network and subnet</h4>
-  <p class="lede">Create the network <b>before</b> the VM, so the VM drops into a network you designed instead of one the wizard invents.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Search <b>Virtual networks</b> → <b>Create</b>.</li><li>Basics: RG <code>UHG-RG</code> · Name <code>uhg-vnet</code> · Region <b>West US</b>.</li><li>Security tab: leave everything off.</li><li>IP addresses: keep 10.0.0.0/16 → edit the <i>default</i> subnet → Name <code>webapps</code> · Starting address <code>10.0.1.0</code> · Size <code>/24</code> → Save.</li><li>Review + create → Create.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az network vnet create -g $RG -n uhg-vnet --location $LOC \
-  --address-prefixes 10.0.0.0/16 \
-  --subnet-name webapps --subnet-prefixes 10.0.1.0/24</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> uhg-vnet → Subnets shows <code>webapps 10.0.1.0/24</code> with 251 available addresses. A <code>NetworkWatcherRG</code> may also appear — it is created automatically and is free.</p></div>
-<div class="lab-step"><h4><span class="n">5</span>Create the virtual machine</h4>
-  <p class="lede">Now the VM itself. Every field below has a reason — the <a href="../Azure-VMs-Pricing-Ports-and-NSG.html#basics">Basics-tab card</a> in the notes explains them.</p>
-  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Tab</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
-    <tr><th scope="row">Basics</th><td>Resource group · name</td><td><code>UHG-RG</code> · <code>USWEBPRPEA001</code></td></tr>
-    <tr><th scope="row">Basics</th><td>Region</td><td><b>West US</b> — must match the VNet, or the VNet won't appear later</td></tr>
-    <tr><th scope="row">Basics</th><td>Availability options · Security type</td><td>No infrastructure redundancy required · Standard</td></tr>
-    <tr><th scope="row">Basics</th><td>Image · architecture</td><td>Ubuntu Server 24.04 LTS · x64</td></tr>
-    <tr><th scope="row">Basics</th><td>Size</td><td>See all sizes → <b>Standard_B2s</b> (or any 2 vCPU / 4 GB size you are allowed)</td></tr>
-    <tr><th scope="row">Basics</th><td>Authentication</td><td>Password · username <code>devopsuser</code> · a strong password you will remember</td></tr>
-    <tr><th scope="row">Basics</th><td>Inbound ports</td><td>Allow selected ports → <b>SSH (22)</b></td></tr>
-    <tr><th scope="row">Disks</th><td>OS disk</td><td>Leave the default (30 GB); tick <b>Delete with VM</b></td></tr>
-    <tr><th scope="row">Networking</th><td>VNet · subnet · public IP</td><td><code>uhg-vnet</code> · <code>webapps</code> · (new) public IP · tick <b>Delete public IP and NIC when VM is deleted</b></td></tr>
-    <tr><th scope="row">Management → Tags</th><td>—</td><td>Leave defaults · optional tags: owner, cost-center, environment</td></tr>
-    <tr><th scope="row">Review + create</th><td>—</td><td>Check the price per hour shown → <b>Create</b> (1–2 minutes)</td></tr>
+<section class="board wide reveal" id="stepsD" data-slide data-phase="route" data-nav="Steps 7–9">
+  <p class="sec-kicker">part D · steps 7–9</p>
+  <h2 class="sec-title">Decide the <span class="scribble">path</span></h2>
+<div class="lab-step"><h4><span class="n">7</span>RT-SPOKE1 — Spoke1 → firewall → Spoke2</h4>
+  <p class="lede">Spoke1 has no route to Spoke2 (peering is non-transitive). This route says: “for 10.2.0.0/16, go to the firewall”.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Route tables → Create → RG-SPOKE1 · East US · <code>RT-SPOKE1</code>.</li><li>Routes → Add → <code>TO-SPOKE2</code> · destination IP addresses <code>10.2.0.0/16</code> · next hop <b>Virtual appliance</b> · <code>10.0.10.4</code>.</li><li>Subnets → Associate → SPOKE1-VNET / SPOKE1-VM-SUBNET.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>PowerShell / Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>az network route-table create --resource-group RG-SPOKE1 --name RT-SPOKE1 --location eastus
+az network route-table route create --resource-group RG-SPOKE1 --route-table-name RT-SPOKE1 --name TO-SPOKE2 --address-prefix 10.2.0.0/16 --next-hop-type VirtualAppliance --next-hop-ip-address 10.0.10.4
+az network vnet subnet update --resource-group RG-SPOKE1 --vnet-name SPOKE1-VNET --name SPOKE1-VM-SUBNET --route-table RT-SPOKE1</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> RT-SPOKE1 → Subnets shows SPOKE1-VM-SUBNET. A route table does nothing until it is associated.</p></div>
+<div class="lab-step"><h4><span class="n">8</span>RT-SPOKE2 — the return path</h4>
+  <p class="lede">Replies from Spoke2 must also go through the stateful firewall — otherwise Spoke2 has no way back and the connection never completes.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Route table <code>RT-SPOKE2</code> in RG-SPOKE2 · route <code>TO-SPOKE1</code>: <code>10.1.0.0/16</code> → Virtual appliance <code>10.0.10.4</code> · associate with SPOKE2-VM-SUBNET.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>PowerShell / Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>az network route-table create --resource-group RG-SPOKE2 --name RT-SPOKE2 --location eastus
+az network route-table route create --resource-group RG-SPOKE2 --route-table-name RT-SPOKE2 --name TO-SPOKE1 --address-prefix 10.1.0.0/16 --next-hop-type VirtualAppliance --next-hop-ip-address 10.0.10.4
+az network vnet subnet update --resource-group RG-SPOKE2 --vnet-name SPOKE2-VNET --name SPOKE2-VM-SUBNET --route-table RT-SPOKE2
+az network route-table list -o table</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> two route tables, each associated with its spoke's VM subnet.</p></div>
+<div class="lab-step"><h4><span class="n">9</span>Verify effective routes on both spokes</h4>
+  <p class="lede">Proof that the routes are really applied to the VMs' network cards (the VMs must be running).</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>SPOKE1-VM-01 → Networking → NIC → <b>Effective routes</b>. Same for SPOKE2-VM-01.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>PowerShell / Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>az network nic show-effective-route-table --ids $(az vm show -g RG-SPOKE1 -n SPOKE1-VM-01 --query "networkProfile.networkInterfaces[0].id" -o tsv) -o table
+az network nic show-effective-route-table --ids $(az vm show -g RG-SPOKE2 -n SPOKE2-VM-01 --query "networkProfile.networkInterfaces[0].id" -o tsv) -o table</code></pre></div></div></div>
+  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">VM</th><th scope="col">Row to find</th><th scope="col">What it proves</th></tr></thead><tbody>
+    <tr><th scope="row">SPOKE1-VM-01</th><td>User · Active · 10.2.0.0/16 · VirtualAppliance · 10.0.10.4</td><td>Traffic to Spoke2 goes to the firewall. Also: VNetPeering for 10.0.0.0/16 (hub) — and <b>no</b> VNetPeering row for 10.2.0.0/16</td></tr>
+    <tr><th scope="row">SPOKE2-VM-01</th><td>User · Active · 10.1.0.0/16 · VirtualAppliance · 10.0.10.4</td><td>Replies return through the firewall</td></tr>
   </tbody></table></div>
-  <div class="lab-cols"><div><h5>Azure CLI (same VM)</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az vm create -g $RG -n USWEBPRPEA001 --location $LOC \
-  --image Ubuntu2404 --size Standard_B2s \
-  --vnet-name uhg-vnet --subnet webapps \
-  --public-ip-sku Standard \
-  --authentication-type password \
-  --admin-username devopsuser \
-  --admin-password '&lt;a-strong-password&gt;'
-# Linux VMs created this way get an NSG on the NIC that allows SSH (22)</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> “Your deployment is complete” → <b>Go to resource</b>.</p></div>
-<div class="lab-step"><h4><span class="n">6</span>Verify what Azure created</h4>
-  <p class="lede">One “VM” is really several resources. Look at each before you connect — this is how you debug later.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>VM <b>Overview</b>: status <i>Running</i>, a <b>public IP address</b>, private IP <b>10.0.1.4</b>.</li><li>Why .4? Azure reserves .0, .1, .2, .3 and .255 in every subnet.</li><li><b>Networking / Network settings</b>: an inbound rule allowing port 22 (priority 300).</li><li>UHG-RG now holds: VM, OS disk, NIC, public IP, NSG, VNet.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az vm show -d -g $RG -n USWEBPRPEA001 \
-  --query "{state:powerState, privateIp:privateIps, publicIp:publicIps}" -o table
-az resource list -g $RG --query "[].{type:type, name:name}" -o table</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> VM running, a public IP, private IP 10.0.1.4, six resources in the group.</p></div>
+  <p class="expect"><b>Checkpoint:</b> both User rows present, pointing at your firewall's real private IP.</p></div>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
-<div class="stage-divider reveal" id="partC" data-phase="connect" data-nav="C · Connect" data-slide><span class="sd-num">PART C</span><span class="sd-name">Connect</span><span class="sd-sec">From your laptop to a server in Azure</span></div>
+<div class="stage-divider reveal" id="partE" data-phase="prove" data-nav="E · Rules & Proof" data-slide><span class="sd-num">PART E</span><span class="sd-name">Default Deny, Then Allow — and Prove It</span><span class="sd-sec">Routes bring traffic to the firewall; rules let it through</span></div>
 
-<section class="board wide reveal" id="stepsC" data-slide data-phase="connect" data-nav="Steps 7–8">
-  <p class="sec-kicker">part C · steps 7–8</p>
-  <h2 class="sec-title">Log in <span class="scribble">and look around</span></h2>
-<div class="lab-step"><h4><span class="n">7</span>Connect with SSH</h4>
-  <p class="lede">SSH is an encrypted remote login on port 22. The NSG allows 22, the VM has a public IP — so your laptop can reach it across the internet.</p>
-  <div class="lab-cols"><div><h5>Your laptop</h5><ul><li>Copy the <b>Public IP address</b> from the VM's Overview page.</li><li>Open Terminal (Mac) or Command Prompt / PowerShell (Windows) — no PuTTY needed.</li></ul></div><div><h5>Command</h5><div class="code"><div class="code-top"><span>terminal</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>ssh devopsuser@&lt;public-ip&gt;
-# "Are you sure you want to continue connecting (yes/no)?"  → yes
-# password: the one you set (nothing appears while you type — that is normal)</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> the prompt changes to <code>devopsuser@USWEBPRPEA001:~$</code>. <b>Take the screenshot</b> — it's your submission.</p></div>
-<div class="lab-step"><h4><span class="n">8</span>Look around the server</h4>
-  <p class="lede">Confirm the VM is exactly what the request asked for — the same CPU, RAM, disk and network the ticket described.</p>
-  <div class="code"><div class="code-top"><span>bash (on the VM)</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>hostname                      # USWEBPRPEA001
-whoami                        # devopsuser
-nproc                         # 2   → 2 vCPU
-free -h                       # ~3.8Gi total → 4 GB RAM
-df -h /                       # ~29G → the 30 GB OS disk
-ip -4 addr show eth0          # inet 10.0.1.4/24 → the private IP
-curl -s ifconfig.me; echo     # the VM's public IP, as the internet sees it
-sudo su -                     # become root (like "Run as administrator")
-whoami                        # root
-exit                          # back to devopsuser
-exit                          # leave the VM</code></pre></div>
-  <p class="expect"><b>Checkpoint:</b> 2 CPUs, about 4 GB RAM, about 30 GB disk, private IP 10.0.1.4 — the request is delivered.</p></div>
+<section class="board wide reveal" id="stepsE" data-slide data-phase="prove" data-nav="Steps 10–14">
+  <p class="sec-kicker">part E · steps 10–14</p>
+  <h2 class="sec-title">Blocked, allowed, <span class="scribble">proven</span></h2>
+<div class="lab-step"><h4><span class="n">10</span>Install Nginx on SPOKE2-VM-01</h4>
+  <p class="lede">A real TCP/HTTP service on port 80. Testing it locally first means any later failure is the network, not the web server.</p>
+  <div class="code"><div class="code-top"><span>terminal → SPOKE2-VM-01</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>az vm list-ip-addresses -g RG-SPOKE2 -n SPOKE2-VM-01 --query "[0].virtualMachine.network.publicIpAddresses[0].ipAddress" -o tsv
+ssh azureuser@&lt;SPOKE2-PUBLIC-IP&gt;
+sudo apt update
+sudo apt install -y nginx
+curl http://localhost             # &lt;title&gt;Welcome to nginx!&lt;/title&gt;
+exit</code></pre></div>
+  <p class="expect"><b>Checkpoint:</b> the Nginx welcome HTML locally.</p></div>
+<div class="lab-step"><h4><span class="n">11</span>Try from Spoke1 — the firewall's default deny</h4>
+  <p class="lede">Routes now deliver the packet to the firewall — but there are no rules yet, and Azure Firewall denies everything by default.</p>
+  <div class="code"><div class="code-top"><span>terminal → SPOKE1-VM-01</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>ssh azureuser@&lt;SPOKE1-PUBLIC-IP&gt;
+curl -m 5 http://10.2.1.4
+# curl: (28) Connection timed out after 5000 milliseconds</code></pre></div>
+  <p class="expect"><b>Checkpoint:</b> a timeout. Everything else is in place — only the firewall rule is missing. Stay logged in.</p></div>
+<div class="lab-step"><h4><span class="n">12</span>Add the network rules to BasicPolicy</h4>
+  <p class="lede">Allow Spoke1 → Spoke2 and Spoke2 → Spoke1. Any protocol and all ports keep the lab simple — production allows only the exact ports.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Firewall Policies → BasicPolicy → <b>Network rules</b> → + Add a rule collection: <code>Allow-Spoke-Traffic</code> · type Network · priority 100 · action Allow · group DefaultNetworkRuleCollectionGroup.</li><li>Rule <code>Allow-Spoke1-to-Spoke2</code>: source IP 10.1.0.0/16 · protocol Any · ports * · destination IP 10.2.0.0/16.</li><li>Rule <code>Allow-Spoke2-to-Spoke1</code>: 10.2.0.0/16 → 10.1.0.0/16, Any, * → Add.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>PowerShell / Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>az network firewall policy rule-collection-group create --resource-group RG-HUB --policy-name BasicPolicy --name DefaultNetworkRuleCollectionGroup --priority 200
+az network firewall policy rule-collection-group collection add-filter-collection --resource-group RG-HUB --policy-name BasicPolicy --rule-collection-group-name DefaultNetworkRuleCollectionGroup --name Allow-Spoke-Traffic --collection-priority 100 --action Allow --rule-type NetworkRule --rule-name Allow-Spoke1-to-Spoke2 --source-addresses 10.1.0.0/16 --destination-addresses 10.2.0.0/16 --destination-ports "*" --ip-protocols Any
+az network firewall policy rule-collection-group collection rule add --resource-group RG-HUB --policy-name BasicPolicy --rule-collection-group-name DefaultNetworkRuleCollectionGroup --collection-name Allow-Spoke-Traffic --rule-type NetworkRule --name Allow-Spoke2-to-Spoke1 --source-addresses 10.2.0.0/16 --destination-addresses 10.1.0.0/16 --destination-ports "*" --ip-protocols Any</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> the collection with two rules. Give the policy a minute or two to apply.</p></div>
+<div class="lab-step"><h4><span class="n">13</span>Prove it — curl from Spoke1</h4>
+  <p class="lede">Spoke1 and Spoke2 aren't peered, so this answer can only arrive through the firewall: UDR → firewall → rule → Spoke2 → Nginx → RT-SPOKE2 → firewall → back.</p>
+  <div class="code"><div class="code-top"><span>on SPOKE1-VM-01</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>curl http://10.2.1.4              # Welcome to nginx!
+ping -c 20 10.2.1.4               # secondary test — some loss is possible</code></pre></div>
+  <p class="expect"><b>Checkpoint:</b> the Nginx welcome page. Ping may show packet loss — ICMP is handled differently from TCP by firewalls and cloud platforms; <b>curl (TCP/HTTP) is the success criterion</b>.</p></div>
+<div class="lab-step"><h4><span class="n">14</span>Optional — reverse test and a deliberate break</h4>
+  <p class="lede">Prove the other direction, then break one piece and watch it fail.</p>
+  <div class="lab-cols"><div><h5>Reverse test</h5><ul><li>Install Nginx on SPOKE1-VM-01, then from SPOKE2-VM-01: <code>curl http://10.1.1.4</code>.</li></ul></div><div><h5>Break it (then undo)</h5><div class="code"><div class="code-top"><span>PowerShell / Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code># remove the return path → curl from Spoke1 times out again
+az network vnet subnet update -g RG-SPOKE2 --vnet-name SPOKE2-VNET -n SPOKE2-VM-SUBNET --remove routeTable
+# put it back
+az network vnet subnet update -g RG-SPOKE2 --vnet-name SPOKE2-VNET -n SPOKE2-VM-SUBNET --route-table RT-SPOKE2</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> without RT-SPOKE2 the request reaches Nginx but the reply can't return — a timeout that proves why symmetric routing matters.</p></div>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
-<div class="stage-divider reveal" id="partD" data-phase="clean" data-nav="D · Clean Up" data-slide><span class="sd-num">PART D</span><span class="sd-name">Clean Up &amp; Check</span><span class="sd-sec">Leave nothing running, nothing billing</span></div>
+<div class="stage-divider reveal" id="partF" data-phase="clean" data-nav="F · Clean Up" data-slide><span class="sd-num">PART F</span><span class="sd-name">Clean Up &amp; Check</span><span class="sd-sec">The firewall bills every hour — delete all three groups</span></div>
 
-<section class="board wide reveal" id="stepsD" data-slide data-phase="clean" data-nav="Step 9">
-  <p class="sec-kicker">part D · step 9</p>
-  <h2 class="sec-title">Delete the <span class="scribble red">resource group</span></h2>
-<div class="lab-step"><h4><span class="n">9</span>Delete everything in one go</h4>
-  <p class="lede">Delete the resource group, never resource by resource — one action removes the VM, disk, NIC, public IP, NSG and VNet. Stopping the VM is not enough: disks and the public IP keep billing.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Resource groups → <b>UHG-RG</b> → <b>Delete resource group</b>.</li><li>Type <code>UHG-RG</code> to confirm → Delete. Watch the bell icon until it says it's deleted.</li><li><code>NetworkWatcherRG</code> can stay — it costs nothing.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az group delete --name $RG --yes --no-wait
-az group exists --name $RG      # repeat until it prints false</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> UHG-RG is gone (<code>false</code>). Tip for personal practice accounts only: an AI browser assistant can delete and monitor resource groups for you — never point a personal AI tool at an organisation's subscription.</p></div>
+<section class="board wide reveal" id="stepsF" data-slide data-phase="clean" data-nav="Step 15">
+  <p class="sec-kicker">part F · step 15</p>
+  <h2 class="sec-title">Delete the <span class="scribble red">resource groups</span></h2>
+<div class="lab-step"><h4><span class="n">15</span>Delete RG-SPOKE1, RG-SPOKE2 and RG-HUB</h4>
+  <p class="lede">Each resource group takes everything inside it — VMs, VNets, peerings, route tables, firewall, policy and public IPs.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Resource groups → each of the three → Delete resource group → type the name → Delete.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>PowerShell / Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>az group delete --name RG-SPOKE1 --yes --no-wait
+az group delete --name RG-SPOKE2 --yes --no-wait
+az group delete --name RG-HUB --yes --no-wait
+az group list -o table            # repeat until none of the three is listed</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> no RG-HUB, RG-SPOKE1 or RG-SPOKE2.</p></div>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
 <section class="board wide reveal" id="trouble" data-slide data-phase="clean" data-nav="Troubleshooting">
-  <p class="sec-kicker">if something goes wrong</p>
+  <p class="sec-kicker">work through these in order — each removes part of the path</p>
   <h2 class="sec-title">Troubleshooting</h2>
-  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Symptom</th><th scope="col">Likely cause</th><th scope="col">Fix</th></tr></thead><tbody>
-    <tr><th scope="row">Size greyed out / “not available”</th><td>Free-trial quota, or the size isn't offered to your subscription in that region</td><td>Pick another 2 vCPU / 4 GB size or region, or request a quota increase (Quotas). Production teams raise a support case.</td></tr>
-    <tr><th scope="row"><code>uhg-vnet</code> missing in the VM's Networking tab</th><td>The VM's region differs from the VNet's (or a different subscription)</td><td>Go back to Basics and set Region to West US</td></tr>
-    <tr><th scope="row">VNet missing from the Virtual networks list</th><td>The portal's subscription filter shows only one subscription</td><td>Subscription filter → select all</td></tr>
-    <tr><th scope="row"><code>ssh</code> times out</th><td>VM stopped, wrong IP, or no rule for port 22</td><td>Overview: Running + public IP; Network settings: allow 22</td></tr>
-    <tr><th scope="row"><code>Permission denied</code></th><td>Wrong username or password</td><td>User is <code>devopsuser</code>; reset via VM → Help → Reset password</td></tr>
-    <tr><th scope="row">“REMOTE HOST IDENTIFICATION HAS CHANGED”</th><td>A new VM reused an IP you connected to before</td><td><code>ssh-keygen -R &lt;public-ip&gt;</code>, then connect again</td></tr>
-    <tr><th scope="row">Account sign-up blocked (“unusual activity”)</th><td>Microsoft's fraud checks</td><td>Try a fresh email and browser later, or ask in the doubt-clearing session</td></tr>
+  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Check</th><th scope="col">Command / where</th><th scope="col">Expect</th></tr></thead><tbody>
+    <tr><th scope="row">1 · Peering state</th><td><code>az network vnet peering list -g RG-HUB --vnet-name HUB-VNET --query "[].{Name:name, State:peeringState}" -o table</code> (and both spokes)</td><td>All Connected — <i>Initiated</i> means the other side is missing</td></tr>
+    <tr><th scope="row">2 · Forwarded traffic</th><td>Same list with <code>Forwarded:allowForwardedTraffic</code>; fix: <code>az network vnet peering update -g RG-SPOKE2 --vnet-name SPOKE2-VNET -n SPOKE2-TO-HUB --set allowForwardedTraffic=true</code></td><td>True on all four</td></tr>
+    <tr><th scope="row">3 · Route table association</th><td><code>az network vnet subnet show -g RG-SPOKE1 --vnet-name SPOKE1-VNET -n SPOKE1-VM-SUBNET --query routeTable.id -o tsv</code></td><td>An ID ending in /routeTables/RT-SPOKE1 (empty = not associated)</td></tr>
+    <tr><th scope="row">4 · Effective routes</th><td>Step 9 commands</td><td>VirtualAppliance → your firewall's <b>actual</b> private IP, on both spokes</td></tr>
+    <tr><th scope="row">5 · Firewall rules</th><td>Firewall Policies → BasicPolicy → Network rules; Firewalls → HUB-AZFW → Overview</td><td>Both rules Allow; firewall policy = BasicPolicy; state Succeeded</td></tr>
+    <tr><th scope="row">6 · Nginx</th><td>On Spoke2: <code>sudo systemctl status nginx</code>, <code>curl http://localhost</code></td><td>active (running)</td></tr>
+    <tr><th scope="row">7 · NSGs</th><td><code>az network nic list-effective-nsg --ids &lt;spoke2-nic-id&gt;</code></td><td>No custom rule denying port 80</td></tr>
+  </tbody></table></div>
+  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Symptom</th><th scope="col">Most likely cause</th></tr></thead><tbody>
+    <tr><th scope="row">curl times out, no User route in effective routes</th><td>Route table not associated with the subnet</td></tr>
+    <tr><th scope="row">User route present, curl times out</th><td>Missing/wrong firewall rule, policy not attached, or wrong next-hop IP</td></tr>
+    <tr><th scope="row">Works in one direction only</th><td>Missing return route (RT-SPOKE2) or missing reverse rule</td></tr>
+    <tr><th scope="row">Connection refused</th><td>The path works — Nginx isn't running</td></tr>
+    <tr><th scope="row">Ping lossy, curl works</th><td>Expected — HTTP is the success criterion</td></tr>
+    <tr><th scope="row">Firewall create fails on the subnet</th><td>Subnet name misspelled, or smaller than /26; Basic also needs AzureFirewallManagementSubnet and a management IP</td></tr>
   </tbody></table></div>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
 <section class="stage stage--project wide reveal" id="submit" data-slide data-phase="clean" data-nav="Submit">
   <span class="stamp proj-stamp">SUBMIT</span>
-  <h2 class="sec-title" style="margin-top:.4rem">What to hand in</h2>
+  <h2 class="sec-title" style="margin-top:.4rem">What to hand in (post in the group)</h2>
   <ol class="steps">
-    <li>Your app's name and naming convention, with your VM name decoded part by part.</li>
-    <li>A screenshot of your pricing-calculator estimate.</li>
-    <li>A screenshot of the SSH session showing <code>devopsuser@&lt;your-vm-name&gt;</code>.</li>
-    <li>The output of <code>nproc</code>, <code>free -h</code> and <code>ip -4 addr show eth0</code>.</li>
-    <li>A screenshot showing the resource group deleted.</li>
+    <li>Your own drawing of the hub, two spokes, firewall, both route tables — and the missing spoke-to-spoke peering.</li>
+    <li>The four peerings showing Connected and forwarded traffic allowed.</li>
+    <li>Effective routes for SPOKE1-VM-01 and SPOKE2-VM-01 with the VirtualAppliance rows.</li>
+    <li>The curl timeout before the rules (step 11) and the Nginx page after (step 13).</li>
+    <li>A screenshot showing all three resource groups deleted.</li>
   </ol>
-  <p class="sticky wide">Next: the Day 3 lab adds a second, private VM — and the Network Security Group decides who may reach what.</p>
+  <p class="sticky wide">Interview line to practise: “Peering is non-transitive, so we route spoke traffic to Azure Firewall with UDRs, allow forwarded traffic on the peerings, and allow only the needed flows in Firewall Policy.”</p>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
@@ -994,31 +1081,31 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
     <div><p class="sec-kicker">click to reveal the answer</p><h2 class="sec-title" style="margin:0">Check Your Understanding</h2></div>
     <button class="btn" type="button" id="btnTermsAll" aria-pressed="false">Open all answers</button>
   </div>
-  <h3 class="qa-group">Day 2 lab</h3><div class="qa-list"><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa1"><span class="qn">1</span><span class="term-name">Why create the VNet before the VM?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa1"><div class="term-body"><p>So the VM joins a network you designed (address space, subnet, names) instead of one the wizard generates, and so the build follows the hierarchy RG → VNet → subnet → VM.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa2"><span class="qn">2</span><span class="term-name">Your VNet doesn&#x27;t appear in the VM wizard. What&#x27;s wrong?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa2"><div class="term-body"><p>The VM&#x27;s region (or subscription) differs from the VNet&#x27;s. A VM can only connect to a VNet in its own region and subscription.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa3"><span class="qn">3</span><span class="term-name">Why does the VM get 10.0.1.4 and not 10.0.1.1?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa3"><div class="term-body"><p>Azure reserves five addresses in every subnet: .0 (network), .1 (gateway), .2 and .3 (Azure DNS) and the last (broadcast). The first usable is .4.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa4"><span class="qn">4</span><span class="term-name">Which resources did creating one VM produce?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa4"><div class="term-body"><p>The VM, its OS disk, a network interface, a public IP and a network security group — plus the VNet you created earlier.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa5"><span class="qn">5</span><span class="term-name">What made SSH possible from your laptop?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa5"><div class="term-body"><p>The VM had a public IP and the NSG on its NIC allowed inbound TCP 22; you then authenticated as devopsuser with the password.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa6"><span class="qn">6</span><span class="term-name">Why delete the resource group rather than stopping the VM?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa6"><div class="term-body"><p>A stopped (deallocated) VM stops compute charges, but disks and the public IP keep billing. Deleting the resource group removes everything at once.</p></div></div></article></div>
+  <h3 class="qa-group">Day 6 lab</h3><div class="qa-list"><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa1"><span class="qn">1</span><span class="term-name">Why was there no peering between SPOKE1-VNET and SPOKE2-VNET?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa1"><div class="term-body"><p>A direct peering would bypass the firewall; the lab proves spoke-to-spoke transit through the hub firewall.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa2"><span class="qn">2</span><span class="term-name">Why did curl time out in step 11 even though the routes were correct?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa2"><div class="term-body"><p>Azure Firewall denies all traffic by default; no network rule allowed 10.1.0.0/16 → 10.2.0.0/16 yet.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa3"><span class="qn">3</span><span class="term-name">Which address did the route tables use as the next hop, and why?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa3"><div class="term-body"><p>The firewall&#x27;s private IP (10.0.10.4 here) as a Virtual appliance — spoke-to-spoke traffic never uses its public IP.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa4"><span class="qn">4</span><span class="term-name">What breaks if RT-SPOKE2 is removed?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa4"><div class="term-body"><p>The request reaches Nginx but the reply has no route back (or bypasses the stateful firewall), so curl times out.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa5"><span class="qn">5</span><span class="term-name">Why was &#x27;allow forwarded traffic&#x27; needed?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa5"><div class="term-body"><p>Spoke2 receives packets from 10.1.1.4 over its hub peering; they were forwarded by the firewall, not originated in the hub.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa6"><span class="qn">6</span><span class="term-name">What does the effective-routes output prove for Spoke1?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa6"><div class="term-body"><p>A User route for 10.2.0.0/16 to VirtualAppliance 10.0.10.4, a VNetPeering route only for the hub — proving non-transitive peering and the forced path.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa7"><span class="qn">7</span><span class="term-name">Why does the Basic firewall need AzureFirewallManagementSubnet and a second public IP?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa7"><div class="term-body"><p>The Basic SKU uses a separate management NIC for Azure&#x27;s control traffic, in that subnet with its own public IP.</p></div></div></article></div>
 </section>
 
 <section class="journey" id="journey" data-slide data-phase="clean" data-nav="★ Lab Recap">
   <p class="sec-kicker">the whole lab, end to end</p>
-  <h2 class="sec-title"><span class="scribble red">DAY 02 LAB RECAP</span></h2>
+  <h2 class="sec-title"><span class="scribble red">DAY 06 LAB RECAP</span></h2>
   <div class="board journey-board tape reveal">
     <div class="journey-controls">
       <button class="btn primary" type="button" id="btnPlay">▶ Play the lab story</button>
       <button class="btn" type="button" id="btnReset">↺ Reset</button>
     </div>
-    <p class="journey-caption" id="journeyCaption" aria-live="polite">Press play — from a request to a running VM, and back to nothing.</p>
+    <p class="journey-caption" id="journeyCaption" aria-live="polite">Press play — from three empty resource groups to firewall-controlled transit.</p>
     <div class="journey-map" id="journeyMap"></div>
   </div>
   <div class="closing reveal">
-    <blockquote>“Anyone can click Create. You named it, priced it, built it in order, proved it matched the request — and deleted it.”</blockquote>
-    <div><span class="next-box">NEXT → DAY 03 LAB · WEB VM + PRIVATE DB VM <a href="Lab-Web-VM-and-Private-DB-VM-Secured-with-NSG.html">open the lab ↗</a></span></div>
+    <blockquote>“Spoke1 and Spoke2 were never peered — yet curl worked. Every byte went through the firewall, because the routes sent it there and the policy let it pass.”</blockquote>
+    <div><span class="next-box">REVISE → DAY 6 CONCEPT NOTES <a href="../06-Azure-Landing-Zone-Hub-and-Spoke-Azure-Firewall-and-UDR.html">open the notes ↗</a></span></div>
   </div>
 </section>
 
 </main>
 
 <footer>
-  <p class="foot-main">Day 02 Lab · Create Your First Azure VM and Connect with SSH</p>
-  <p class="keys">Shortcuts: <kbd>P</kbd> presentation mode · <kbd>J</kbd> play the lab story · <kbd>←</kbd>/<kbd>→</kbd> previous/next slide (in presentation) · <kbd>Esc</kbd> close / exit · <a href="../Azure-VMs-Pricing-Ports-and-NSG.html">Concept notes</a> · <a href="Lab-Web-VM-and-Private-DB-VM-Secured-with-NSG.html">Day 3 lab</a></p>
+  <p class="foot-main">Day 06 Lab · Spoke-to-Spoke Traffic Through Azure Firewall with UDRs</p>
+  <p class="keys">Shortcuts: <kbd>P</kbd> presentation mode · <kbd>J</kbd> play the lab story · <kbd>←</kbd>/<kbd>→</kbd> previous/next slide (in presentation) · <kbd>Esc</kbd> close / exit · <a href="../06-Azure-Landing-Zone-Hub-and-Spoke-Azure-Firewall-and-UDR.html">Concept notes</a> · <a href="05-Lab-Golden-Image-VM-Scale-Set-Load-Balancer-and-Autoscale.html">Day 5 lab</a></p>
 </footer>
 
 <div class="present-bar" aria-label="Presentation controls" role="toolbar">
@@ -1049,21 +1136,19 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
      [display name, short answer, the problem it solves]
   ------------------------------------------------------------------ */
   var WHY_LIST = [
-    ["Ticket", "Every request leaves a record.", "Jira / ServiceNow / a form: who asked, what for, who approved — the answer when a bill or an incident arrives later."],
-    ["Naming Convention", "A name that explains itself.", "Location · workload · environment · department · number — so USWEBPRPEA001 tells you it's a US production web server for pediatrics."],
-    ["Approvals", "Somebody must agree to pay.", "Business owner and application owner approve the spec and the monthly cost by email before anything is built."],
-    ["Pricing Calculator", "Know the monthly cost first.", "Azure's official tool prices every component — VM, disk, public IP — for the approval mail."],
-    ["VM Series", "Match the family to the workload.", "B burstable, D general purpose, E memory, F compute, L storage, H HPC, N GPU."],
-    ["Resource Group", "One container, one lifecycle.", "Holds everything for the app; delete it and every resource inside is gone — and stops billing."],
-    ["VNet", "A private network for the app.", "An isolated address space (10.0.0.0/16) in one region where the VMs live."],
-    ["Subnet", "A slice of the VNet.", "Separate tiers (web, db) into their own ranges so each gets its own rules."],
-    ["Virtual Machine", "The compute that runs the app.", "Virtual CPU, RAM, disk and NIC — accessed remotely, billed per second."],
-    ["Public IP", "Reachable from the internet.", "Only for VMs that must be reached directly; static so it never changes."],
-    ["SSH", "Remote admin login.", "Encrypted login to Linux on port 22 — the 'plumber's door' to the server."],
-    ["Ports", "Which application, on that server?", "The IP gets you to the mall; the port is the shop number: 22 SSH, 80 HTTP, 443 HTTPS, 3306 MySQL."],
-    ["NSG", "Only the right traffic gets in.", "Allow/deny rules by source, port and priority on a NIC or subnet — without touching the server."],
-    ["Private DB VM", "Databases never face the internet.", "No public IP; reachable only from the web/back-end VM inside the VNet."],
-    ["Cleanup", "Nothing left billing.", "Delete the resource group — not resource by resource."]
+    ["Landing Zone", "A governed home for every workload.", "A prepared Azure foundation — hub-and-spoke network, identity, policy, security, monitoring — that business units' workloads 'land' in."],
+    ["Hub", "One place for shared services.", "The central VNet holding the firewall, VPN gateway, jump server / Bastion and network virtual appliances."],
+    ["Spoke", "One network per workload.", "A VNet for one business unit or app (Insurance, Hospitals…), peered only with the hub."],
+    ["VNet Peering", "Private VNet-to-VNet links.", "Hub ↔ Spoke1 and Hub ↔ Spoke2. Non-transitive: it never connects Spoke1 to Spoke2 by itself."],
+    ["Non-transitive", "A friend of a friend is not a friend.", "Hub↔Spoke1 and Hub↔Spoke2 do not give Spoke1↔Spoke2 — traffic must be routed through the hub."],
+    ["Azure Firewall", "The central security checkpoint.", "A managed, stateful firewall in the hub that allows or denies traffic routed through it."],
+    ["UDR", "Override Azure's default routing.", "A user-defined route in a route table: 'for 10.2.0.0/16, next hop = virtual appliance 10.0.10.4'."],
+    ["Virtual Appliance", "Send it to the firewall.", "The next-hop type for a firewall or any device that forwards traffic, identified by its private IP."],
+    ["Forwarded Traffic", "Accept packets the firewall forwarded.", "A peering setting that lets a VNet accept traffic that didn't originate in the peer, but was forwarded by its firewall."],
+    ["Return Route", "Replies must come back the same way.", "Spoke2 also needs a UDR to the firewall, so the stateful firewall sees both halves of the connection."],
+    ["Firewall Policy", "Default deny — allow on purpose.", "Holds rule collection groups, collections and rules; nothing passes until a rule allows it."],
+    ["Effective Routes", "Proof of what's really applied.", "The routes actually in force on a NIC — the UDR row shows next hop VirtualAppliance 10.0.10.4."],
+    ["Cleanup", "The firewall bills every hour.", "Delete all three resource groups when you finish."]
   ];
   var WHY = {};
   WHY_LIST.forEach(function (w) { WHY[w[0].toLowerCase()] = w; });
@@ -1247,7 +1332,7 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
     return '<li><a href="#' + t.id + '" data-target="' + t.id + '"><span class="dot" aria-hidden="true"></span>' + esc(t.getAttribute('data-nav')) + '</a></li>';
   }).join('');
   var navLinks = $$('a', navList);
-  var phaseOrder = ['prepare', 'build', 'connect', 'clean'];
+  var phaseOrder = ['prepare', 'net', 'fw', 'route', 'prove', 'clean'];
   var phaseBtns = $$('.phase');
 
   function setActive(target) {
@@ -1291,15 +1376,18 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
 
   /* ---------------- THE JOURNEY map ---------------- */
   var JOURNEY = [
-    ["Choose the|name", "tag", "USWEBPRPEA001 — every character means something."],
-    ["Estimate|the cost", "calc", "About $37 a month — about 5 cents an hour."],
-    ["Resource|group", "blocks", "UHG-RG: one container, one delete."],
-    ["VNet +|subnet", "net", "uhg-vnet 10.0.0.0/16 with webapps 10.0.1.0/24."],
-    ["Create|the VM", "server", "B2s, Ubuntu, West US, SSH allowed."],
-    ["Verify", "search", "Running, public IP, private IP 10.0.1.4."],
-    ["SSH in", "term", "ssh devopsuser@public-ip."],
-    ["Look|around", "chip", "2 CPUs, 4 GB RAM, 30 GB disk — as requested."],
-    ["Delete|the RG", "alert", "Nothing left running, nothing left billing."]
+    ["3 resource|groups", "blocks", "RG-HUB, RG-SPOKE1, RG-SPOKE2."],
+    ["3 VNets", "net", "10.0 · 10.1 · 10.2 — no overlap."],
+    ["3 VMs", "server", "Client in Spoke1, Nginx in Spoke2."],
+    ["4 peerings", "loop", "Hub ↔ each spoke, forwarded traffic on."],
+    ["Azure|Firewall", "wall", "Basic SKU, BasicPolicy, 10.0.10.4."],
+    ["RT-SPOKE1", "sign", "10.2.0.0/16 → 10.0.10.4."],
+    ["RT-SPOKE2", "loop", "10.1.0.0/16 → 10.0.10.4 (return)."],
+    ["Effective|routes", "search", "VirtualAppliance rows on both spokes."],
+    ["Default|deny", "alert", "curl times out — no rule yet."],
+    ["Allow|rules", "shield", "Spoke1 ↔ Spoke2 in BasicPolicy."],
+    ["curl works", "check", "Welcome to nginx!"],
+    ["Delete|3 RGs", "alert", "The firewall bills hourly."]
   ];
   var map = document.getElementById('journeyMap');
   var caption = document.getElementById('journeyCaption');
@@ -1372,7 +1460,7 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
   }
 
   function setCaption(i) {
-    if (i < 0) { caption.innerHTML = 'Press play — from a request to a running VM, and back to nothing.'; return; }
+    if (i < 0) { caption.innerHTML = 'Press play — from three empty resource groups to firewall-controlled transit.'; return; }
     var j = JOURNEY[i];
     caption.innerHTML = '<span class="step">Step ' + (i + 1) + ' / ' + JOURNEY.length + '</span> — ' + esc(j[0].replace('|', ' ')) + ': ' + esc(j[2]);
   }
@@ -1410,7 +1498,7 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
       else {
         jPlaying = false;
         jPacket.setAttribute('visibility', 'hidden');
-        caption.innerHTML = '<span class="step">Done.</span> Named, priced, built, verified — <span class="hl">and deleted</span>.';
+        caption.innerHTML = '<span class="step">Done.</span> Never peered, still connected — <span class="hl">through the firewall</span>.';
       }
     }
     jRaf = requestAnimationFrame(frame);
@@ -1560,29 +1648,20 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
     runSim();
   }
 
-  /* clickable architectures (two diagrams, one info panel each) */
+  /* clickable architecture — Day 6 */
   var HOT = {
-    "laptop": ["Your laptop", "Admins manage the VM remotely.", "Mac Terminal or Windows Command Prompt — no PuTTY needed.", "ssh devopsuser@<public-ip> → accept the fingerprint → password.", "Assignment 1: screenshot of the logged-in prompt.", "What port does SSH use?", "TCP 22 (RDP for Windows uses 3389)."],
-    "rg": ["Resource group · UHG-RG", "Everything for this app should share one lifecycle and one delete button.", "A logical container; its own region only stores metadata.", "Create it first; delete it last — deleting it removes everything inside.", "UHG-RG holds the VNet, NIC, public IP, disk, NSG and VM.", "Must resources be in the RG's region?", "No. The RG is logical; resources can be in any region."],
-    "vnet": ["VNet · uhg-vnet · 10.0.0.0/16", "The VM needs a private network you control.", "An isolated network in one region with 65,536 addresses.", "Created before the VM; the VM must be in the same region.", "uhg-vnet in West US.", "Why doesn't my VNet show in the VM wizard?", "The VM's region (or subscription) differs from the VNet's."],
-    "subnet": ["Subnet · webapps · 10.0.1.0/24", "Different tiers need their own ranges and rules.", "A /24 slice: 256 addresses, 251 usable.", "Azure reserves .0, .1, .2, .3 and .255 — the first VM gets .4.", "USWEBPRPEA001 gets 10.0.1.4.", "How many usable IPs in a /24 Azure subnet?", "251 (256 minus 5 reserved)."],
-    "vm": ["VM · USWEBPRPEA001", "The customer asked for a server to host a web app.", "Standard_B2s: 2 vCPU, 4 GB RAM, Ubuntu, 30 GB OS disk.", "Named by convention, priced, approved, then created in the subnet.", "US · WEB · PR · PEA · 001.", "Why B-series here?", "Low-cost burstable compute is enough for a small web front end; resize later if needed."],
-    "pip": ["Public IP", "Users and admins must reach this VM from the internet.", "A separate Azure resource attached to the NIC; Standard SKU, static.", "Created in the Networking tab; copied from Overview for SSH.", "≈ $2–4 a month on top of the VM.", "Static or dynamic for public apps?", "Static — it must not change after a reboot."],
-    "nsga": ["NSG on the NIC", "Even with a public IP, only allowed ports are reachable.", "Network security group created by the wizard with an SSH rule.", "Allow selected ports → SSH (22) → priority 300 rule.", "Port 80 isn't open yet — that comes on Day 3.", "Is 22 open to Any OK in production?", "No — restrict to known IPs, use keys, or use Bastion."],
-    "calc": ["Cost estimate", "Nobody approves a number they haven't seen.", "Pricing Calculator: VM + disk + public IP.", "≈ $32.56 VM + $1.54 disk + $2 IP ≈ $36.72 / month.", "Screenshot attached to the approval mail.", "How do you estimate Azure cost?", "Azure Pricing Calculator before; Cost Management after."],
-    "tagsA": ["Name + tags", "Find the owner, environment and cost centre instantly.", "A naming convention plus name:value tags.", "Tags tab in the wizard (owner, cost-center, environment, created-on).", "Filter All resources by requested-by.", "Are tags inherited from the RG?", "Not by default — apply them per resource or with Azure Policy."],
-    "user2": ["Internet user", "Customers must reach the web application.", "Anyone on the internet with a browser.", "http://vm1-public-ip → NSG rule 301 allows port 80 → Apache.", "Apache2 Default Page loads once port 80 is allowed.", "Why did the page hang before?", "No inbound rule allowed TCP 80, so DenyAllInBound applied."],
-    "admin2": ["Admin", "Someone must manage both VMs.", "An engineer with the VM password (or key).", "SSH to vm1's public IP (22), then SSH from vm1 to vm2's private IP.", "ssh devopsuser@10.0.1.4 from web-vm.", "How do admins reach a VM with no public IP?", "Through another VM in the VNet (a jump host), or Azure Bastion / VPN."],
-    "rg2": ["Resource group · webapp-rg", "One app, one container, one delete.", "Holds both VMs, the VNet, NICs, disks, NSGs and the public IP.", "Created first in Canada Central.", "Delete it after the lab.", "How do you clean up a lab?", "Delete the resource group."],
-    "vnet2": ["VNet · web-vnet · 10.0.0.0/16", "Both tiers need private addresses in one network.", "One VNet, two subnets starting at 10.0.0.0 — no wasted range.", "Every VM inside can talk to every other by default (AllowVnetInBound).", "web-vm reached db-vm with no rules at all.", "Can VMs in different subnets of one VNet talk by default?", "Yes — until NSG rules restrict it."],
-    "sn1": ["SN1 · web-subnet · 10.0.0.0/24", "The public-facing tier gets its own range.", "Subnet for web servers.", "web-vm gets 10.0.0.4.", "Later: a load balancer in front, no VM public IPs.", "Why separate web and DB subnets?", "Different exposure, different rules — and a smaller blast radius."],
-    "sn2": ["SN2 · db-subnet · 10.0.1.0/24", "The database tier must be isolated.", "Subnet for database servers, with its own NSG.", "db-subnet-nsg associated at subnet level.", "Only 10.0.0.4 may SSH in.", "Where should the DB tier's NSG go?", "On the subnet, so every DB VM added later is covered."],
-    "vm1": ["vm1 · web-vm", "Hosts the web application.", "Ubuntu + Apache, 32 GB data disk, public IP, tags.", "apt update → apt install apache2 -y → allow port 80.", "Apache default page in the browser.", "Apache is running but the site doesn't load. Why?", "No NSG rule allowing TCP 80, or a lower-numbered deny."],
-    "pip2": ["Public IP — yes", "Users must reach the web tier.", "Static Standard public IP on web-vm's NIC.", "Copy it from Overview; browse http://<ip>.", "Users → port 80; admin → port 22.", "Does a public IP alone make the app reachable?", "No — the NSG must also allow the port."],
-    "nsg1": ["NSG on web-vm", "Only SSH and HTTP should be reachable.", "Rules: SSH 22 (300), Allow-HTTP 80 (301).", "Flip 301 to Deny and the page stops loading.", "Inbound rules for web-vm-nsg.", "Lower priority number — evaluated first or last?", "First. The first matching rule wins."],
-    "vm2": ["vm2 · db-vm", "Databases must not face the internet.", "Ubuntu VM in db-subnet, 10.0.1.4, no public IP.", "Reachable only from inside the VNet.", "ssh devopsuser@10.0.1.4 from web-vm.", "How do you secure a DB VM?", "No public IP, own subnet, NSG allowing only the app tier on the DB port."],
-    "nopip": ["Public IP — no", "No direct path from the internet.", "Public IP: None in the Networking tab.", "Internet traffic can't reach it at all; admin goes via web-vm.", "From your laptop, 10.0.1.4 is unreachable.", "Can a VM without a public IP reach the internet?", "Only through NAT Gateway, a firewall, or (legacy) default outbound access."],
-    "nsg2": ["NSG on db-subnet", "Even inside the VNet, only the right source should get in.", "db-subnet-nsg with rule SSH-from-web at priority 100.", "Deny → SSH hangs; Allow → password prompt.", "Add Deny VirtualNetwork at 200 so only web-vm gets through.", "Why add a deny for VirtualNetwork?", "To override the default AllowVnetInBound (65000)."]
+    "admin6": ["Admin laptop", "Engineers must reach the VMs to test.", "Your laptop with the Azure portal (browser) and Azure CLI (PowerShell or Bash).", "SSH to each VM's public IP — only for this lab.", "ssh azureuser@<SPOKE1-PUBLIC-IP>.", "How should admins reach VMs in production?", "Azure Bastion, or VPN/ExpressRoute to a jump server — no public IPs on workload VMs."],
+    "hub6": ["HUB-VNET · 10.0.0.0/16 (RG-HUB)", "Shared services should exist once, not in every spoke.", "The central VNet: HUB-VM-SUBNET, AzureFirewallSubnet, AzureFirewallManagementSubnet.", "Peered with each spoke; hosts the firewall that spokes route through.", "In a landing zone the hub also holds VPN gateways, Bastion and DNS.", "What lives in a hub VNet?", "Shared connectivity and security: firewall/NVAs, VPN/ExpressRoute gateways, Bastion or jump servers, DNS."],
+    "fw6": ["Azure Firewall HUB-AZFW · 10.0.10.4", "Spoke-to-spoke traffic needs one central, controlled transit point.", "A managed, stateful firewall (Basic SKU here) in AzureFirewallSubnet.", "Spoke UDRs send traffic to its private IP 10.0.10.4; it applies BasicPolicy and forwards allowed traffic.", "Spoke1 → 10.0.10.4 → Spoke2 Nginx.", "Which IP do spoke UDRs point at — the firewall's public or private IP?", "The private IP (10.0.10.4) as a Virtual Appliance next hop. The public IP is for internet-facing features (SNAT/DNAT)."],
+    "policy6": ["Firewall Policy · BasicPolicy", "A firewall denies everything until told otherwise.", "Rule collection group → network rule collection Allow-Spoke-Traffic (priority 100, Allow).", "Two rules: 10.1.0.0/16 → 10.2.0.0/16 and 10.2.0.0/16 → 10.1.0.0/16, Any protocol (lab only).", "Remove a rule and curl times out.", "What is Azure Firewall's default action?", "Deny. Traffic is allowed only by DNAT, network or application rules."],
+    "mgmt6": ["AzureFirewallManagementSubnet · 10.0.20.0/26", "The Basic SKU separates Azure's management traffic from yours.", "A dedicated subnet (and public IP) for the firewall's management NIC.", "Required for Basic; names of both firewall subnets are fixed; minimum size /26.", "Customer traffic uses AzureFirewallSubnet (10.0.10.4), never this one.", "Why does Basic Azure Firewall need a management subnet?", "Its management/control traffic runs over a separate NIC in AzureFirewallManagementSubnet, with its own public IP."],
+    "hubvm6": ["HUB-VM-01 (HUB-VM-SUBNET 10.0.1.0/24)", "Something in the hub to test from.", "A test VM; in real hubs this would be a jump server.", "Reaches both spokes directly over peering — no UDR needed.", "Jump server / Windows RDSH with SSMS for SQL admins.", "Why can the hub VM reach both spokes but the spokes can't reach each other?", "The hub is directly peered with each spoke; the spokes are not peered with each other."],
+    "spoke16": ["SPOKE1-VNET · 10.1.0.0/16 (RG-SPOKE1)", "A business unit's own network.", "Workload VNet with SPOKE1-VM-01 at 10.1.1.4 — the client.", "Peered with the hub only; RT-SPOKE1 sends 10.2.0.0/16 to the firewall.", "curl http://10.2.1.4 from here.", "Does Spoke1 learn a route to Spoke2 from the hub peering?", "No — peering is non-transitive. Only a UDR gives it a path (via the firewall)."],
+    "spoke26": ["SPOKE2-VNET · 10.2.0.0/16 (RG-SPOKE2)", "Another business unit's network.", "Workload VNet with SPOKE2-VM-01 at 10.2.1.4 running Nginx on port 80 — the server.", "Peered with the hub only; RT-SPOKE2 sends replies for 10.1.0.0/16 back to the firewall.", "Nginx Welcome page answers Spoke1.", "Why does Spoke2 need its own route table?", "For the return path: replies must also go through the stateful firewall, or the connection breaks."],
+    "rt16": ["RT-SPOKE1 · TO-SPOKE2", "Override the default 'drop' for 10.2.0.0/16.", "10.2.0.0/16 → Virtual appliance 10.0.10.4, associated with SPOKE1-VM-SUBNET.", "Route tables only work once associated with a subnet.", "Effective routes on SPOKE1-VM-01 show User · 10.2.0.0/16 · VirtualAppliance · 10.0.10.4.", "What is a UDR?", "A user-defined route in a route table that overrides Azure's system routes for a prefix."],
+    "rt26": ["RT-SPOKE2 · TO-SPOKE1", "The reply must come back through the firewall.", "10.1.0.0/16 → Virtual appliance 10.0.10.4, associated with SPOKE2-VM-SUBNET.", "Symmetric routing: request and reply both pass the firewall.", "Without it, Spoke2 drops the reply and curl hangs.", "What is asymmetric routing and why does it break a stateful firewall?", "Request and reply take different paths; the firewall sees only half the connection and drops it."],
+    "peer6": ["Hub ↔ spoke peerings (forwarded traffic ON)", "Spokes must reach the hub privately — and accept traffic the firewall forwards.", "Four peering links, all with allow virtual network access and allow forwarded traffic.", "Created in both directions for each spoke.", "Packet from 10.1.1.4 arrives at Spoke2 over SPOKE2-TO-HUB — accepted only because forwarded traffic is allowed.", "When do you need 'allow forwarded traffic'?", "When a VNet must accept traffic forwarded by an appliance (firewall/NVA) in the peered VNet — as in hub-and-spoke transit."],
+    "nopeer6": ["No Spoke1 ↔ Spoke2 peering", "A direct peering would bypass the firewall.", "Deliberately absent.", "All spoke-to-spoke traffic is forced through the hub firewall by UDRs.", "Central inspection and logging of every spoke-to-spoke flow.", "Why not just peer the spokes?", "It skips central inspection and doesn't scale: n spokes need n(n−1)/2 peerings."]
   };
   function showHot(el) {
     var key = el.getAttribute('data-hot');
@@ -1611,6 +1690,58 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); showHot(g); }
     });
   });
+
+  /* path tracer: curl http://10.2.1.4 from SPOKE1-VM-01 */
+  var ptBox = document.getElementById('pathTracer');
+  if (ptBox) {
+    var PT = ['ptRt1', 'ptFwd', 'ptRule', 'ptNginx', 'ptRt2'];
+    function ptRun() {
+      var on = {};
+      PT.forEach(function (id) { on[id] = document.getElementById(id).checked; });
+      var hops = [], verdict, fix;
+      hops.push(['SPOKE1-VM-01 10.1.1.4 sends to 10.2.1.4', true]);
+      if (!on.ptRt1) {
+        hops.push(['Spoke1 effective routes: no route for 10.2.0.0/16 → default route “None” (peering is non-transitive)', false]);
+        verdict = 'curl times out'; fix = 'Create RT-SPOKE1 (10.2.0.0/16 → Virtual appliance 10.0.10.4) and associate it with SPOKE1-VM-SUBNET.';
+      } else {
+        hops.push(['RT-SPOKE1 matches 10.2.0.0/16 → next hop 10.0.10.4 → over SPOKE1↔HUB peering to the firewall', true]);
+        if (!on.ptRule) {
+          hops.push(['Azure Firewall: no rule matches 10.1.0.0/16 → 10.2.0.0/16 → default DENY', false]);
+          verdict = 'curl times out'; fix = 'Add network rule Allow-Spoke1-to-Spoke2 in BasicPolicy (and check the policy is attached to the firewall).';
+        } else {
+          hops.push(['Azure Firewall: rule Allow-Spoke1-to-Spoke2 → ALLOW, connection tracked (stateful)', true]);
+          if (!on.ptFwd) {
+            hops.push(['Firewall forwards to Spoke2 over HUB↔SPOKE2 peering: source 10.1.1.4 isn\'t a hub address and “allow forwarded traffic” is off → dropped', false]);
+            verdict = 'curl times out'; fix = 'Enable “Allow forwarded traffic” on the peerings (especially SPOKE2-TO-HUB).';
+          } else {
+            hops.push(['Spoke2 accepts the forwarded packet (forwarded traffic allowed)', true]);
+            if (!on.ptNginx) {
+              hops.push(['SPOKE2-VM-01: nothing listening on port 80 → TCP reset', false]);
+              verdict = 'curl: Connection refused'; fix = 'The network path works! Start Nginx: sudo systemctl start nginx.';
+            } else {
+              hops.push(['Nginx on 10.2.1.4 answers HTTP 200', true]);
+              if (!on.ptRt2) {
+                hops.push(['Reply to 10.1.1.4: Spoke2 has no route to 10.1.0.0/16 → default “None” → reply dropped', false]);
+                verdict = 'curl times out (asymmetric / missing return path)'; fix = 'Create RT-SPOKE2 (10.1.0.0/16 → 10.0.10.4) and associate it with SPOKE2-VM-SUBNET.';
+              } else {
+                hops.push(['RT-SPOKE2 sends the reply to 10.0.10.4 → firewall matches the existing connection → back to Spoke1', true]);
+                verdict = 'curl prints “Welcome to nginx!”'; fix = 'Everything is in place: route, rule, forwarded traffic, server, return route.';
+              }
+            }
+          }
+        }
+      }
+      var ok = verdict.indexOf('Welcome') > -1;
+      document.getElementById('ptOut').innerHTML = '<ol class="pt-hops">' + hops.map(function (h) {
+        return '<li class="' + (h[1] ? 'ok' : 'bad') + '">' + (h[1] ? '✓ ' : '✗ ') + esc(h[0]) + '</li>';
+      }).join('') + '</ol><p><b class="' + (ok ? 'green' : 'red') + '">Result: ' + esc(verdict) + '</b><br>' + esc(fix) + '</p>';
+    }
+    PT.forEach(function (id) { document.getElementById(id).addEventListener('change', ptRun); });
+    ptRun();
+  }
+
+
+
 
   /* copy buttons */
   $$('.copy-btn').forEach(function (b) {

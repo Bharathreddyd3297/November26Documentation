@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VEDINC · Day 03 Lab — Web VM and Private DB VM Secured with NSG</title>
-<meta name="description" content="Day 03 hands-on lab: build a public web VM and a private database VM in two subnets, install Apache, open port 80 with an NSG rule, see rule priority in action, and restrict the DB VM to the web VM only — Azure Portal and Azure CLI steps.">
+<title>VEDINC · Day 05 Lab — Golden Image, VM Scale Set, Load Balancer and Autoscale</title>
+<meta name="description" content="Day 05 hands-on lab: customise an Ubuntu VM with Apache, generalise and capture it to Azure Compute Gallery, create a zone-spread Flexible VM scale set behind a Standard load balancer, scale manually, configure CPU autoscale and trigger it — Azure Portal and Azure CLI steps.">
 <script>document.documentElement.classList.add('js');</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -674,6 +674,20 @@ body.present .connector{height:60px}
 .lab-link i{font-style:normal;font-size:.9rem;color:var(--ink-soft)}
 .lab-step .lede{margin:.4rem 0 .2rem}
 .lab-step .table-wrap{margin:.5rem 0}
+.mesh-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:.6rem}
+@media (max-width:640px){.mesh-grid{grid-template-columns:1fr}}
+.mesh-svg{width:100%;height:auto;display:block;background:var(--white);border:2px dashed var(--ink-soft);border-radius:var(--r2)}
+.mesh-svg .ml line{stroke:var(--blue);stroke-width:2;stroke-linecap:round;opacity:.75}
+.mesh-svg .mn circle{fill:var(--yellow-soft);stroke:var(--ink);stroke-width:2.2}
+.mesh-svg .mn circle.hub{fill:var(--yellow)}
+.mesh-svg text{font-family:var(--hand);font-weight:700;font-size:15px;text-anchor:middle;fill:var(--ink)}
+.as-vms{display:grid;grid-template-columns:repeat(5,1fr);gap:.5rem;margin:.8rem 0 .4rem}
+.as-vm{position:relative;overflow:hidden;border:2.2px dashed var(--ink-soft);border-radius:var(--r2);padding:.35rem .4rem .5rem;text-align:center;background:var(--white);opacity:.45;min-height:84px}
+.as-vm.on{border-style:solid;border-color:var(--ink);opacity:1;box-shadow:var(--shadow)}
+.as-vm b{display:block;font-family:var(--hand);font-size:1.3rem;position:relative;z-index:1}
+.as-vm span{font-size:.95rem;position:relative;z-index:1}
+.as-vm i{position:absolute;left:0;right:0;bottom:0;height:var(--h);background:linear-gradient(0deg,rgba(214,40,40,.28),rgba(255,216,77,.35));transition:height .5s}
+@media (max-width:520px){.as-vms{grid-template-columns:repeat(3,1fr)}}
 </style>
 </head>
 <body>
@@ -737,30 +751,32 @@ body.present .connector{height:60px}
   <symbol id="i-check" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><path d="M21 33l8 8 15-17"/></symbol>
   <symbol id="i-mall" viewBox="0 0 64 64"><path d="M6 24l6-14h40l6 14z"/><path d="M6 24c0 5 9 5 9 0 0 5 9 5 9 0 0 5 8 5 8 0 0 5 9 5 9 0 0 5 8 5 8 0 0 5 9 5 9 0"/><path d="M10 28v26h44V28M26 54V38h12v16"/></symbol>
 
+  <symbol id="i-eraser" viewBox="0 0 64 64"><path d="M38 9l17 17-25 25H17L9 43z"/><path d="M27 20l17 17M17 51h38"/></symbol>
 </svg>
 
 <header class="topbar" id="top">
   <div class="topbar-inner">
     <div class="brand">
       <span class="brand-mark">VEDINC</span>
-      <span class="brand-tag">Day 03 Lab · Azure + AWS DevSecOps | AI | AIOps | SRE</span>
+      <span class="brand-tag">Day 05 Lab · Azure + AWS DevSecOps | AI | AIOps | SRE</span>
     </div>
     <nav aria-label="Lab progress">
       <ol class="phases" id="phases">
         <li><button class="phase" type="button" data-goto="prepare">PREPARE</button></li>
         <li class="phase-arrow" aria-hidden="true">→</li>
-        <li><button class="phase" type="button" data-goto="build">BUILD</button></li>
+        <li><button class="phase" type="button" data-goto="image">GOLDEN IMAGE</button></li>
         <li class="phase-arrow" aria-hidden="true">→</li>
-        <li><button class="phase" type="button" data-goto="web">OPEN THE WEB</button></li>
+        <li><button class="phase" type="button" data-goto="vmss">SCALE SET</button></li>
         <li class="phase-arrow" aria-hidden="true">→</li>
-        <li><button class="phase" type="button" data-goto="private">LOCK THE DB</button></li>
+        <li><button class="phase" type="button" data-goto="scale">SCALE</button></li>
         <li class="phase-arrow" aria-hidden="true">→</li>
         <li><button class="phase" type="button" data-goto="clean">CLEAN UP</button></li>
       </ol>
     </nav>
     <div class="actions">
-      <a class="back-link" href="Lab-Create-First-Azure-VM-and-Connect-with-SSH.html">← Day 2 Lab</a>
-      <a class="back-link" href="../Azure-VMs-Pricing-Ports-and-NSG.html">Concept notes</a>
+      <a class="back-link" href="04-Lab-Connect-Frontend-and-Backend-VNets-with-VNet-Peering.html">← Peering Lab</a>
+      <a class="back-link" href="../05-Azure-VM-Scale-Sets-Golden-Images-Load-Balancer-and-Autoscale.html">Concept notes</a>
+      <a class="back-link" href="06-Lab-Spoke-to-Spoke-Traffic-Through-Azure-Firewall-with-UDR.html">Day 6 Lab →</a>
       <button class="btn primary" type="button" id="btnJourney">▶ Play the Lab Story</button>
       <button class="btn warn" type="button" id="btnPresent" aria-pressed="false">⛶ Presentation Mode</button>
     </div>
@@ -773,23 +789,23 @@ body.present .connector{height:60px}
 <main id="main">
 
 <section class="hero" id="hero" data-slide data-nav="Start">
-  <svg class="doodle hide-sm" style="left:-2%;top:40px;width:74px;--rot:-8deg" aria-hidden="true"><use href="#i-shield" class="rough"/></svg>
-  <svg class="doodle r hide-sm" style="right:0;top:20px;width:66px;--rot:6deg;animation-delay:-2s" aria-hidden="true"><use href="#i-db" class="rough"/></svg>
-  <svg class="doodle k hide-sm" style="left:4%;top:300px;width:64px;--rot:10deg;animation-delay:-4s" aria-hidden="true"><use href="#i-mall" class="rough"/></svg>
+  <svg class="doodle hide-sm" style="left:-2%;top:40px;width:74px;--rot:-8deg" aria-hidden="true"><use href="#i-blocks" class="rough"/></svg>
+  <svg class="doodle r hide-sm" style="right:0;top:20px;width:66px;--rot:6deg;animation-delay:-2s" aria-hidden="true"><use href="#i-graph" class="rough"/></svg>
+  <svg class="doodle k hide-sm" style="left:4%;top:300px;width:64px;--rot:10deg;animation-delay:-4s" aria-hidden="true"><use href="#i-scale" class="rough"/></svg>
   <svg class="doodle hide-sm" style="right:5%;top:280px;width:78px;--rot:-4deg;animation-delay:-1s" aria-hidden="true"><use href="#i-server" class="rough"/></svg>
 
-  <p><span class="day-badge">DAY 03 · LAB GUIDE</span></p>
-  <p class="sec-kicker">Hands-on · Architecture 2 · about 60–75 minutes</p>
-  <h1 class="d1">Web VM <span class="hl">+ Private DB VM</span>, Secured with <span class="scribble red">NSG</span></h1>
-  <p class="sub"><span>Two subnets</span> <span>open one door</span> <span>keep the database hidden</span></p>
-  <p class="support">UHG's web front end must be open to the public, but its database server must be invisible from the internet — reachable only from the web server. In this lab you build both, watch a website stay blocked until you open <b>port 80</b>, learn why <b>rule priority</b> decides everything, and lock the database VM down with a Network Security Group.</p>
+  <p><span class="day-badge">DAY 05 · LAB GUIDE</span></p>
+  <p class="sec-kicker">Hands-on · about 90 minutes</p>
+  <h1 class="d1">Golden Image, <span class="hl">VM Scale Set</span>, Load Balancer &amp; <span class="scribble red">Autoscale</span></h1>
+  <p class="sub"><span>Build one server</span> <span>copy it many times</span> <span>watch Azure add a VM by itself</span></p>
+  <p class="support">UHG's appointment site needs to survive the Monday rush. You will build one perfect web server, turn it into a <b>golden image</b>, launch a <b>scale set</b> of identical servers across zones behind an <b>Azure Load Balancer</b>, scale it by hand, then add <b>autoscale</b> rules and push the CPU until Azure adds a server on its own.</p>
   <ul class="stats" aria-label="Lab facts">
-    <li><b>75</b> minutes max</li><li><b>14</b> steps</li><li><b>2</b> VMs · <b>2</b> subnets · <b>2</b> NSGs</li>
+    <li><b>90</b> minutes</li><li><b>15</b> steps</li><li><b>2 → 5</b> instances</li>
   </ul>
   <div class="hero-pipe reveal">
     <div class="board tape">
       <span class="pipe-label">what you will do — click any WHY?</span>
-      <ol class="flow flow--h flow--hero" data-why data-flow="Resource Group@blocks &gt; VNet@net &gt; Subnet@dots &gt; *Virtual Machine@server &gt; Private DB VM@db &gt; Ports@plug &gt; ^NSG@shield &gt; SSH@term &gt; !Cleanup"></ol>
+      <ol class="flow flow--h flow--hero" data-why data-flow="One VM@server &gt; Golden Image@blocks &gt; Compute Gallery@layers &gt; ^Scale Set@server &gt; Load Balancer@scale &gt; Health Probe@eye &gt; Horizontal Scaling@layers &gt; *Autoscale@graph &gt; !Cleanup"></ol>
     </div>
   </div>
 </section>
@@ -801,223 +817,253 @@ body.present .connector{height:60px}
   <h2 class="sec-title">What you need</h2>
   <div class="diagram-row">
     <ul class="check">
-      <li>The Day 2 lab completed (you can create a VM and SSH into it)</li>
-      <li>An Azure subscription and <code>portal.azure.com</code></li>
-      <li>A terminal on your laptop; optional Azure Cloud Shell (Bash) for the CLI column</li>
-      <li>Helpful reading: <a href="../Azure-VMs-Pricing-Ports-and-NSG.html#ports">ports</a>, <a href="../Azure-VMs-Pricing-Ports-and-NSG.html#nsg-rule">NSG rules</a> and <a href="../Azure-VMs-Pricing-Ports-and-NSG.html#priority">priority</a></li>
+      <li>The earlier labs done (VMs, NSGs, SSH)</li>
+      <li>An Azure subscription with a region that has availability zones (Canada Central does)</li>
+      <li>A terminal; Azure Cloud Shell (Bash) for the CLI column</li>
+      <li>The latest course material: <code>git pull</code></li>
+      <li>Helpful reading: <a href="../05-Azure-VM-Scale-Sets-Golden-Images-Load-Balancer-and-Autoscale.html#generalize">generalize</a>, <a href="../05-Azure-VM-Scale-Sets-Golden-Images-Load-Balancer-and-Autoscale.html#lb">load balancer parts</a>, <a href="../05-Azure-VM-Scale-Sets-Golden-Images-Load-Balancer-and-Autoscale.html#autoscale">autoscale rules</a></li>
     </ul>
     <div class="sticky warn" style="display:block">COST SAFETY
       <ul class="check" style="font-size:1.2rem">
-        <li>Two VMs = twice the cost per hour</li>
-        <li>Do the whole lab in one sitting</li>
-        <li>Step 14 (delete the resource group) is not optional</li>
+        <li>Up to 5 small VMs, a Standard load balancer and public IPs bill while they exist</li>
+        <li>Autoscale keeps at least 2 instances running — even when you walk away</li>
+        <li>Step 15 (delete the resource group) is not optional</li>
       </ul>
     </div>
   </div>
   <p class="col-title">Values used in this guide</p>
-  <p class="lede">Replace <b>UHG</b> names with your own application's if you like. Keep every resource in the <b>same region</b>.</p>
   <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Item</th><th scope="col">Value</th><th scope="col">Why</th></tr></thead><tbody>
-    <tr><th scope="row">Resource group · region</th><td><code>webapp-rg</code> · Canada Central</td><td>One container, one delete; any region works if used consistently</td></tr>
-    <tr><th scope="row">Virtual network</th><td><code>web-vnet</code> · 10.0.0.0/16</td><td>One private network for both tiers</td></tr>
-    <tr><th scope="row">Subnet 1 (SN1)</th><td><code>web-subnet</code> · 10.0.0.0/24</td><td>Public-facing tier; starts at .0 so no range is wasted</td></tr>
-    <tr><th scope="row">Subnet 2 (SN2)</th><td><code>db-subnet</code> · 10.0.1.0/24</td><td>Private database tier</td></tr>
-    <tr><th scope="row">VM 1</th><td><code>web-vm</code> · 10.0.0.4 · public IP <b>yes</b></td><td>Runs Apache; users reach it on port 80</td></tr>
-    <tr><th scope="row">VM 2</th><td><code>db-vm</code> · 10.0.1.4 · public IP <b>no</b></td><td>The database server — reachable only from web-vm</td></tr>
-    <tr><th scope="row">NSGs</th><td><code>web-vm-nsg</code> (on web-vm's NIC) · <code>db-subnet-nsg</code> (on db-subnet)</td><td>One door-keeper per tier</td></tr>
+    <tr><th scope="row">Resource group · region</th><td><code>uhg-vmss-rg</code> · Canada Central</td><td>One delete at the end; a region with zones 1–3</td></tr>
+    <tr><th scope="row">Network</th><td><code>uhg-web-vnet</code> 10.0.0.0/16 · <code>vmss-subnet</code> 10.0.1.0/24 · NSG <code>vmss-subnet-nsg</code></td><td>One subnet NSG controls every instance, including new ones</td></tr>
+    <tr><th scope="row">Base VM</th><td><code>uhg-golden-vm</code> · Ubuntu 24.04 · B1s · security type <b>Standard</b> · public IP</td><td>Temporary: only used to build the image</td></tr>
+    <tr><th scope="row">Gallery · image</th><td><code>uhg_gallery</code> · definition <code>uhg-apache-ubuntu</code> · version <code>1.0.0</code></td><td>Gallery names allow letters, digits, <b>underscores</b> and periods — no hyphens</td></tr>
+    <tr><th scope="row">Scale set</th><td><code>uhg-web-vmss</code> · Flexible · zones 1, 2, 3 · B1s · 2 instances · user <code>devopsuser</code></td><td>Identical instances spread across datacenters</td></tr>
+    <tr><th scope="row">Load balancer</th><td><code>uhg-web-lb</code> · public · rule TCP 80 · probe HTTP 80 <code>/</code> · NAT 50000+ → 22</td><td>One front door, health-checked; SSH to single instances</td></tr>
+    <tr><th scope="row">Autoscale</th><td>min 2 · max 5 · CPU &gt; 70% (5 min) +1 · CPU &lt; 30% (10 min) −1</td><td>Grow in the rush, shrink at night, never below 2</td></tr>
   </tbody></table></div>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
-<section class="board wide reveal" id="arch2" data-slide data-phase="prepare" data-nav="★ What You'll Build">
+<section class="board wide reveal" id="arch5" data-slide data-phase="prepare" data-nav="★ What You'll Build">
   <p class="sec-kicker">the target architecture</p>
-  <h2 class="sec-title">What you'll build — <span class="scribble red">public web, private DB</span></h2>
-  <p class="lede">Click (or Tab + Enter) any component. Follow the paths: user → web-vm on port 80; admin → web-vm on 22 → db-vm on 22.</p>
+  <h2 class="sec-title">What you'll build — <span class="scribble">a self-sizing web tier</span></h2>
+  <p class="lede">Click (or Tab + Enter) any component to see <b>Why? What? How? Example? Interview?</b></p>
   <div class="arch-grid">
     <div class="arch-scroll">
-<svg class="drawing arch" viewBox="0 0 1000 600" role="group" aria-label="Day 3 architecture. Each component is a button that shows its details.">
-  <g class="hot" data-hot="user2"><g class="sk"><circle class="fw" cx="70" cy="150" r="46"/></g><use href="#i-user" x="46" y="124" width="48" height="48"/><text x="70" y="222">Internet user</text><text x="70" y="244" class="s" style="font-size:14px">http://vm1-IP</text></g>
-  <g class="hot" data-hot="admin2"><use href="#i-laptop" x="26" y="380" width="88" height="88"/><text x="70" y="488">Admin</text><text x="70" y="510" class="s" style="font-size:14px">ssh · 22</text></g>
-  <g class="hot" data-hot="rg2"><g class="sk"><rect x="180" y="30" width="800" height="545" rx="24" style="fill:rgba(255,216,77,.08)"/></g><text x="206" y="64" class="l">Resource group · webapp-rg</text></g>
-  <g class="hot" data-hot="vnet2"><g class="sk"><rect class="dash" x="214" y="86" width="736" height="460" rx="20" style="fill:rgba(29,78,216,.035)"/></g><text x="236" y="116" class="b l">VNet · web-vnet · 10.0.0.0/16</text></g>
-  <g class="hot" data-hot="sn1"><g class="sk"><rect class="fw" x="250" y="140" width="300" height="380" rx="16"/></g><text x="270" y="170" class="s l">SN1 · web-subnet · 10.0.0.0/24</text></g>
-  <g class="hot" data-hot="sn2"><g class="sk"><rect class="fw" x="620" y="140" width="300" height="380" rx="16"/></g><text x="640" y="170" class="s l">SN2 · db-subnet · 10.0.1.0/24</text></g>
-  <g class="hot" data-hot="vm1"><g class="sk"><rect class="fb" x="300" y="230" width="200" height="110" rx="14"/></g><use href="#i-server" x="312" y="244" width="50" height="50"/><text x="430" y="272">vm1 · web-vm</text><text x="430" y="298" class="s" style="font-size:14px">10.0.0.4 · Apache</text><text x="400" y="324" class="s" style="font-size:14px">+ 32 GB data disk</text></g>
-  <g class="hot" data-hot="pip2"><g class="sk"><rect class="fy" x="300" y="370" width="200" height="40" rx="10"/></g><text x="400" y="396" style="font-size:17px">Public IP — Yes</text></g>
-  <g class="hot" data-hot="nsg1"><use href="#i-shield" x="300" y="428" width="48" height="48"/><text x="360" y="450" class="r l" style="font-size:16px">NSG · allow 22 (300)</text><text x="360" y="472" class="r l" style="font-size:16px">allow 80 (301)</text></g>
-  <g class="hot" data-hot="vm2"><g class="sk"><rect class="fr" x="670" y="230" width="200" height="110" rx="14"/></g><use href="#i-db" x="682" y="244" width="50" height="50"/><text x="800" y="272">vm2 · db-vm</text><text x="800" y="298" class="s" style="font-size:14px">10.0.1.4</text></g>
-  <g class="hot" data-hot="nopip"><g class="sk"><rect class="fw" x="670" y="370" width="200" height="40" rx="10"/></g><text x="770" y="396" style="font-size:17px">Public IP — No</text></g>
-  <g class="hot" data-hot="nsg2"><use href="#i-shield" x="670" y="428" width="48" height="48"/><text x="730" y="450" class="r l" style="font-size:16px">NSG · allow 22</text><text x="730" y="472" class="r l" style="font-size:16px">from 10.0.0.4 only</text></g>
-  <g class="sk rough">
-    <path d="M116 150 C 200 150, 230 280, 296 284" marker-end="url(#ah)"/>
-    <path d="M116 420 C 200 420, 230 330, 296 318" marker-end="url(#ah)" stroke-dasharray="7 6"/>
-    <path d="M502 285 L 666 285" marker-end="url(#ah)" stroke-dasharray="7 6"/>
+<svg class="drawing arch" viewBox="0 0 1000 650" role="group" aria-label="Day 5 architecture: users reach a public load balancer that spreads traffic across a virtual machine scale set in three availability zones, built from a golden image and resized by autoscale. Each component is a button that shows its details.">
+  <g class="hot" data-hot="users5"><use href="#i-user" x="20" y="232" width="80" height="80"/><text x="60" y="330">Patients</text><text x="60" y="352" class="s" style="font-size:14px">http :80</text></g>
+  <g class="hot" data-hot="lb5"><g class="sk"><rect class="fb" x="140" y="220" width="200" height="104" rx="14"/></g><use href="#i-scale" x="150" y="232" width="44" height="44"/><text x="262" y="258" style="font-size:18px">Load Balancer</text><text x="262" y="282" class="s" style="font-size:14px">public IP · Standard</text><text x="262" y="304" class="s" style="font-size:14px">rule TCP 80 → 80</text></g>
+  <g class="hot" data-hot="probe5"><g class="sk"><rect class="fy" x="140" y="336" width="200" height="44" rx="10"/></g><text x="240" y="364" style="font-size:16px">health probe · HTTP 80 /</text></g>
+  <g class="hot" data-hot="nat5"><g class="sk"><rect class="fw" x="140" y="392" width="200" height="56" rx="10"/></g><text x="240" y="416" style="font-size:15px">inbound NAT (SSH)</text><text x="240" y="437" class="s" style="font-size:13px">50000, 50001… → 22</text></g>
+  <g class="hot" data-hot="vnet5"><g class="sk"><rect class="dash" x="370" y="40" width="610" height="590" rx="22" style="fill:rgba(29,78,216,.035)"/></g><text x="392" y="70" class="b l" style="font-size:18px">uhg-web-vnet · 10.0.0.0/16 · vmss-subnet 10.0.1.0/24</text></g>
+  <g class="hot" data-hot="vmss5"><g class="sk"><rect class="fw" x="395" y="90" width="560" height="340" rx="18"/></g><text x="415" y="120" class="l" style="font-size:19px">Virtual Machine Scale Set · uhg-web-vmss</text><text x="415" y="142" class="s l" style="font-size:14px">Flexible · instances: min 2 · max 5 · no public IPs</text></g>
+  <g class="hot" data-hot="zones5">
+    <g class="sk"><rect class="dash" x="415" y="160" width="165" height="250" rx="12"/><rect class="dash" x="595" y="160" width="165" height="250" rx="12"/><rect class="dash" x="775" y="160" width="165" height="250" rx="12"/></g>
+    <text x="497" y="184" class="s" style="font-size:14px">Zone 1</text><text x="677" y="184" class="s" style="font-size:14px">Zone 2</text><text x="857" y="184" class="s" style="font-size:14px">Zone 3</text>
+    <g class="sk"><rect class="fb" x="430" y="205" width="135" height="80" rx="10"/><rect class="fb" x="610" y="205" width="135" height="80" rx="10"/><rect class="fr" x="790" y="205" width="135" height="80" rx="10" stroke-dasharray="8 6"/></g>
+    <use href="#i-server" x="440" y="216" width="34" height="34"/><use href="#i-server" x="620" y="216" width="34" height="34"/><use href="#i-server" x="800" y="216" width="34" height="34"/>
+    <text x="518" y="240" style="font-size:16px">vm1</text><text x="698" y="240" style="font-size:16px">vm2</text><text x="878" y="240" style="font-size:16px">vm3</text>
+    <text x="497" y="270" class="s" style="font-size:13px">Apache · 10.0.1.4</text><text x="677" y="270" class="s" style="font-size:13px">Apache · 10.0.1.5</text><text x="857" y="270" class="s r" style="font-size:13px">added by autoscale</text>
+    <text x="677" y="398" class="s" style="font-size:13px">spread across zones · all from the same golden image</text>
   </g>
-  <text x="122" y="112" class="s l" style="font-size:13px">HTTP · 80</text>
-  <text x="122" y="400" class="s l" style="font-size:13px">SSH · 22</text>
-  <text x="584" y="276" class="s" style="font-size:14px">SSH · 22</text>
-  <text x="584" y="306" class="s" style="font-size:13px">(private)</text>
+  <g class="hot" data-hot="autoscale5"><g class="sk"><rect class="fy" x="395" y="455" width="270" height="100" rx="14"/></g><use href="#i-graph" x="405" y="467" width="42" height="42"/><text x="550" y="485" style="font-size:18px">Autoscale</text><text x="550" y="508" class="s" style="font-size:13px">CPU &gt; 70% (5 min) → +1</text><text x="550" y="528" class="s" style="font-size:13px">CPU &lt; 30% (10 min) → −1</text><text x="550" y="546" class="s" style="font-size:12px">Azure Monitor metrics</text></g>
+  <g class="hot" data-hot="gallery5"><g class="sk"><rect class="fb" x="685" y="455" width="270" height="100" rx="14"/></g><use href="#i-layers" x="695" y="467" width="42" height="42"/><text x="842" y="485" style="font-size:17px">Compute Gallery</text><text x="842" y="508" class="s" style="font-size:13px">golden image</text><text x="842" y="528" class="s" style="font-size:13px">uhg-apache-ubuntu 1.0.0</text></g>
+  <g class="hot" data-hot="nat-gw5"><g class="sk"><rect class="fw" x="395" y="570" width="560" height="44" rx="12"/></g><use href="#i-door" x="405" y="574" width="36" height="36"/><text x="675" y="598" style="font-size:16px">NAT Gateway — outbound updates for private instances (optional)</text></g>
+  <g class="sk rough">
+    <path d="M102 270 L 136 270" marker-end="url(#ah)"/>
+    <path d="M342 260 C 380 250, 400 240, 426 240" marker-end="url(#ah)"/>
+    <path d="M342 272 C 470 300, 560 300, 606 262" marker-end="url(#ah)"/>
+    <path d="M342 284 C 520 360, 740 360, 786 270" marker-end="url(#ah)" stroke-dasharray="7 6"/>
+    <path d="M530 452 L 530 432" marker-end="url(#ah)" stroke-dasharray="6 6"/>
+    <path d="M820 452 L 820 432" marker-end="url(#ahb)" stroke-dasharray="6 6" style="stroke:#1d4ed8"/>
+  </g>
 </svg></div>
-    <aside class="info-panel" id="archInfo2" aria-live="polite"><p class="hint">👆 Pick a component in the diagram above.</p><p class="mini">Notice vm2 has <b>no public IP</b>: the only way in is through vm1, inside the VNet.</p></aside>
+    <aside class="info-panel" aria-live="polite"><p class="hint">👆 Pick a component in the diagram above.</p><p class="mini">Follow the request: patients → <b>load balancer</b> (only healthy instances) → an instance in any zone. Then follow growth: <b>autoscale</b> adds vm3 from the <b>golden image</b>.</p></aside>
   </div>
+
 </section>
 <div class="connector" aria-hidden="true"></div>
 
-<div class="stage-divider reveal" id="partB" data-phase="build" data-nav="B · Build" data-slide><span class="sd-num">PART B</span><span class="sd-name">Build</span><span class="sd-sec">One network, two subnets, two VMs</span></div>
+<div class="stage-divider reveal" id="partB" data-phase="image" data-nav="B · Golden Image" data-slide><span class="sd-num">PART B</span><span class="sd-name">Build the Golden Image</span><span class="sd-sec">One perfect server → generalise → capture</span></div>
 
-<section class="board wide reveal" id="stepsB" data-slide data-phase="build" data-nav="Steps 1–4">
-  <p class="sec-kicker">part B · steps 1–4</p>
-  <h2 class="sec-title">Build the <span class="scribble">two tiers</span></h2>
+<section class="board wide reveal" id="stepsB" data-slide data-phase="image" data-nav="Steps 1–5">
+  <p class="sec-kicker">part B · steps 1–5</p>
+  <h2 class="sec-title">Bake <span class="scribble">once</span></h2>
   <p class="mini">Portal steps and the equivalent Azure CLI (Cloud Shell → Bash). If Cloud Shell restarts, re-run the variables in step 1.</p>
-<div class="lab-step"><h4><span class="n">1</span>Resource group, VNet and two subnets</h4>
-  <p class="lede">Two subnets give each tier its own address range — and later its own rules. Starting at 10.0.0.0 uses the address space without gaps.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Resource groups → Create → <code>webapp-rg</code> · Canada Central.</li><li>Virtual networks → Create → RG <code>webapp-rg</code> · <code>web-vnet</code> · Canada Central.</li><li>IP addresses: 10.0.0.0/16 → rename the default subnet to <code>web-subnet</code> (10.0.0.0/24) → <b>+ Add a subnet</b> <code>db-subnet</code> (10.0.1.0/24) → Review + create.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>RG=webapp-rg
+<div class="lab-step"><h4><span class="n">1</span>Resource group, network and subnet NSG</h4>
+  <p class="lede">The NSG sits on the <b>subnet</b>, so every instance the scale set ever creates is covered automatically. Allow HTTP for users and SSH for you.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Create RG <code>uhg-vmss-rg</code> · Canada Central.</li><li>Create VNet <code>uhg-web-vnet</code> 10.0.0.0/16 with subnet <code>vmss-subnet</code> 10.0.1.0/24.</li><li>Create NSG <code>vmss-subnet-nsg</code> → inbound rules: <b>Allow-HTTP</b> (Any → TCP 80, priority 100) and <b>Allow-SSH</b> (your public IP or Any for the lab → TCP 22, priority 110) → Subnets → Associate → vmss-subnet.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>RG=uhg-vmss-rg
 LOC=canadacentral
-VNET=web-vnet
+PASS='&lt;a-strong-password&gt;'
 az group create -n $RG -l $LOC
-az network vnet create -g $RG -n $VNET -l $LOC \
-  --address-prefixes 10.0.0.0/16 \
-  --subnet-name web-subnet --subnet-prefixes 10.0.0.0/24
-az network vnet subnet create -g $RG --vnet-name $VNET \
-  -n db-subnet --address-prefixes 10.0.1.0/24</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> web-vnet → Subnets lists web-subnet and db-subnet.</p></div>
-<div class="lab-step"><h4><span class="n">2</span>Create web-vm — the public tier</h4>
-  <p class="lede">This VM faces the internet, so it gets a public IP and an NSG on its NIC. It also gets a data disk and tags, as a real server would.</p>
+az network vnet create -g $RG -n uhg-web-vnet -l $LOC \
+  --address-prefixes 10.0.0.0/16 --subnet-name vmss-subnet --subnet-prefixes 10.0.1.0/24
+az network nsg create -g $RG -n vmss-subnet-nsg -l $LOC
+az network nsg rule create -g $RG --nsg-name vmss-subnet-nsg -n Allow-HTTP \
+  --priority 100 --access Allow --protocol Tcp --direction Inbound \
+  --source-address-prefixes '*' --destination-port-ranges 80
+az network nsg rule create -g $RG --nsg-name vmss-subnet-nsg -n Allow-SSH \
+  --priority 110 --access Allow --protocol Tcp --direction Inbound \
+  --source-address-prefixes '*' --destination-port-ranges 22
+az network vnet subnet update -g $RG --vnet-name uhg-web-vnet -n vmss-subnet \
+  --network-security-group vmss-subnet-nsg</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> vmss-subnet shows vmss-subnet-nsg with rules 100 (80) and 110 (22).</p></div>
+<div class="lab-step"><h4><span class="n">2</span>Create the base VM</h4>
+  <p class="lede">A normal VM that you'll customise. Use security type <b>Standard</b> so the image definition matches it.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Create VM <code>uhg-golden-vm</code> · Canada Central · no infrastructure redundancy · Security type <b>Standard</b> · Ubuntu Server 24.04 LTS · B1s · Password, <code>devopsuser</code>.</li><li>Networking: <code>uhg-web-vnet</code> / <code>vmss-subnet</code> · Public IP: new · NIC network security group: <b>None</b> (the subnet NSG applies).</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az vm create -g $RG -n uhg-golden-vm -l $LOC \
+  --image Ubuntu2404 --size Standard_B1s --security-type Standard \
+  --vnet-name uhg-web-vnet --subnet vmss-subnet --nsg "" \
+  --public-ip-sku Standard \
+  --authentication-type password --admin-username devopsuser --admin-password "$PASS"</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> uhg-golden-vm running with a public IP.</p></div>
+<div class="lab-step"><h4><span class="n">3</span>Install Apache and the UHG page</h4>
+  <p class="lede">Everything you install now will be inside every future instance.</p>
+  <div class="code"><div class="code-top"><span>terminal → uhg-golden-vm</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>ssh devopsuser@&lt;golden-vm-public-ip&gt;
+sudo apt update
+sudo apt install apache2 -y
+echo "&lt;h1&gt;UHG appointments — golden image 1.0.0&lt;/h1&gt;" | sudo tee /var/www/html/index.html
+systemctl is-enabled apache2     # enabled → starts automatically on every new instance
+curl -s localhost</code></pre></div>
+  <p class="mini">Prefer an editor? <code>sudo vi /var/www/html/index.html</code> → <code>:%d</code> deletes everything → <code>i</code> to insert → paste (right-click) → <kbd>Esc</kbd> then <code>:wq!</code> to save and quit.</p>
+  <p class="expect"><b>Checkpoint:</b> <code>http://&lt;golden-vm-public-ip&gt;</code> in your browser shows the UHG heading.</p></div>
+<div class="lab-step"><h4><span class="n">4</span>Generalise the VM (deprovision)</h4>
+  <p class="lede">Remove this machine's identity — host keys, hostname, DHCP leases and the <code>devopsuser</code> account — so every copy gets its own. <b>This is the last command you run on this VM.</b></p>
+  <div class="code"><div class="code-top"><span>on uhg-golden-vm</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>sudo waagent -deprovision+user -force
+exit</code></pre></div>
+  <p class="expect"><b>Checkpoint:</b> the command finishes and you're back on your laptop. You can't log in to this VM again — that's expected.</p></div>
+<div class="lab-step"><h4><span class="n">5</span>Capture the image into Azure Compute Gallery</h4>
+  <p class="lede">The gallery stores the image as version 1.0.0 — next month's patched build becomes 1.1.0.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>uhg-golden-vm → <b>Capture</b> (top menu) → the portal stops/deallocates the VM.</li><li>Share image to Azure compute gallery: <b>Yes</b> · tick <i>Automatically delete this virtual machine after creating the image</i> (optional).</li><li>Target gallery: Create new <code>uhg_gallery</code> · Operating system state: <b>Generalized</b>.</li><li>Target image definition: Create new <code>uhg-apache-ubuntu</code> (publisher UHG, offer web, SKU apache) · Version <code>1.0.0</code> · replicas 1 · Review + create.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az vm deallocate -g $RG -n uhg-golden-vm
+az vm generalize -g $RG -n uhg-golden-vm
+az sig create -g $RG -r uhg_gallery -l $LOC
+az sig image-definition create -g $RG -r uhg_gallery -i uhg-apache-ubuntu \
+  --publisher UHG --offer web --sku apache \
+  --os-type Linux --os-state Generalized --hyper-v-generation V2
+VMID=$(az vm show -g $RG -n uhg-golden-vm --query id -o tsv)
+az sig image-version create -g $RG -r uhg_gallery -i uhg-apache-ubuntu \
+  -e 1.0.0 --virtual-machine $VMID          # takes several minutes
+IMG=$(az sig image-definition show -g $RG -r uhg_gallery -i uhg-apache-ubuntu --query id -o tsv)</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> uhg_gallery → uhg-apache-ubuntu → version 1.0.0, provisioning state Succeeded. (In the portal, the image version can take 5–15 minutes.)</p></div>
+</section>
+<div class="connector" aria-hidden="true"></div>
+
+<div class="stage-divider reveal" id="partC" data-phase="vmss" data-nav="C · Scale Set" data-slide><span class="sd-num">PART C</span><span class="sd-name">Launch the Scale Set</span><span class="sd-sec">Identical servers behind one front door</span></div>
+
+<section class="board wide reveal" id="stepsC" data-slide data-phase="vmss" data-nav="Steps 6–9">
+  <p class="sec-kicker">part C · steps 6–9</p>
+  <h2 class="sec-title">Copy it <span class="scribble">many times</span></h2>
+<div class="lab-step"><h4><span class="n">6</span>Create the scale set with a load balancer</h4>
+  <p class="lede">Instances come from the golden image, spread across three zones, with no public IPs. A small cloud-init script writes each instance's hostname into the page, so you can see which one answered.</p>
   <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Tab</th><th scope="col">Value</th></tr></thead><tbody>
-    <tr><th scope="row">Basics</th><td><code>webapp-rg</code> · <code>web-vm</code> · Canada Central · zone optional (e.g. Zone 1) · Standard · Ubuntu 24.04 · 2 vCPU / 4 GB · Password, <code>devopsuser</code> · allow <b>SSH (22)</b></td></tr>
-    <tr><th scope="row">Disks</th><td>OS disk Premium SSD, Delete with VM · <b>Create and attach a new disk</b>: 32 GiB Premium SSD LRS, Delete with VM</td></tr>
-    <tr><th scope="row">Networking</th><td><code>web-vnet</code> · <code>web-subnet</code> · new public IP · NIC network security group: Basic</td></tr>
-    <tr><th scope="row">Tags</th><td>created-by=infra-team · created-on=01-Dec-2026 · environment=dev · requested-by=Vinay · requested-team=insurance-team</td></tr>
+    <tr><th scope="row">Basics</th><td>RG <code>uhg-vmss-rg</code> · name <code>uhg-web-vmss</code> · Canada Central · Availability zones <b>1, 2, 3</b> · Orchestration mode <b>Flexible</b> · Security type <b>Standard</b></td></tr>
+    <tr><th scope="row">Basics — scaling</th><td>Scaling mode: <b>manual</b> (update the capacity yourself) · Instance count <b>2</b> — autoscale comes in step 11</td></tr>
+    <tr><th scope="row">Basics — image</th><td>See all images → <b>My items → Shared images</b> (or Azure Compute Galleries) → <code>uhg-apache-ubuntu</code> · size B1s · Password, <code>devopsuser</code> (new credentials — the image has no user)</td></tr>
+    <tr><th scope="row">Networking</th><td>VNet <code>uhg-web-vnet</code> · edit the NIC: subnet <code>vmss-subnet</code>, NIC NSG <b>None</b>, public IP <b>Disabled</b></td></tr>
+    <tr><th scope="row">Networking — load balancing</th><td>Azure load balancer → <b>Create a load balancer</b>: <code>uhg-web-lb</code>, Public, TCP · Load balancing rule: frontend 80 → backend 80 · Inbound NAT rule: frontend port range start <b>50000</b> → backend 22</td></tr>
+    <tr><th scope="row">Management</th><td>Upgrade policy: <b>Automatic</b> · scale-in policy: Default</td></tr>
+    <tr><th scope="row">Health</th><td>Optional: enable application health monitoring (HTTP 80, path <code>/</code>) — leave automatic repairs off for this lab</td></tr>
+    <tr><th scope="row">Advanced → Custom data</th><td>Paste the cloud-init script below</td></tr>
   </tbody></table></div>
-  <div class="lab-cols"><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az vm create -g $RG -n web-vm -l $LOC \
-  --image Ubuntu2404 --size Standard_B2s \
-  --vnet-name $VNET --subnet web-subnet \
-  --public-ip-sku Standard --nsg web-vm-nsg \
-  --authentication-type password --admin-username devopsuser \
-  --admin-password '&lt;a-strong-password&gt;' \
-  --storage-sku Premium_LRS --data-disk-sizes-gb 32 \
-  --os-disk-delete-option Delete --data-disk-delete-option Delete \
-  --tags created-by=infra-team created-on=01-Dec-2026 environment=dev \
-         requested-by=Vinay requested-team=insurance-team</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> web-vm has a public IP and private IP 10.0.0.4. Its NSG allows SSH (the portal names the rule <code>SSH</code> at priority 300; the CLI uses <code>default-allow-ssh</code> at 1000).</p></div>
-<div class="lab-step"><h4><span class="n">3</span>Create db-vm — the private tier</h4>
-  <p class="lede">A database should never have a public address. With no public IP, the only way in is from inside the VNet.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Basics: <code>db-vm</code> · Canada Central · (optionally Zone 2) · Standard · Ubuntu 24.04 · 2 vCPU / 4 GB · Password, <code>devopsuser</code> · Public inbound ports: <b>None</b>.</li><li>Networking: <code>web-vnet</code> · <b><code>db-subnet</code></b> · Public IP: <b>None</b> · NIC network security group: <b>None</b>.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az vm create -g $RG -n db-vm -l $LOC \
-  --image Ubuntu2404 --size Standard_B2s \
-  --vnet-name $VNET --subnet db-subnet \
-  --public-ip-address "" --nsg "" \
-  --authentication-type password --admin-username devopsuser \
-  --admin-password '&lt;a-strong-password&gt;'</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> db-vm shows private IP 10.0.1.4 and <i>no</i> public IP.</p></div>
-<div class="lab-step"><h4><span class="n">4</span>Verify both VMs</h4>
-  <p class="lede">Before testing anything, confirm the starting point — so that every later change has a clear cause and effect.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Virtual machines → filter <b>Resource group = webapp-rg</b>.</li><li>Two VMs; only web-vm has a public IP.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az vm list-ip-addresses -g $RG -o table</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> web-vm 10.0.0.4 + a public IP · db-vm 10.0.1.4, no public IP.</p></div>
+  <div class="lab-cols"><div><h5>Custom data (cloud-init)</h5><div class="code"><div class="code-top"><span>cloud-init.yml</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>#cloud-config
+runcmd:
+  - echo "&lt;h1&gt;UHG appointments — served by $(hostname)&lt;/h1&gt;" &gt; /var/www/html/index.html</code></pre></div></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>cat &gt; cloud-init.yml &lt;&lt;'EOF'
+#cloud-config
+runcmd:
+  - echo "&lt;h1&gt;UHG appointments — served by $(hostname)&lt;/h1&gt;" &gt; /var/www/html/index.html
+EOF
+az vmss create -g $RG -n uhg-web-vmss -l $LOC \
+  --orchestration-mode Flexible --image "$IMG" --vm-sku Standard_B1s \
+  --instance-count 2 --zones 1 2 3 --security-type Standard \
+  --vnet-name uhg-web-vnet --subnet vmss-subnet \
+  --lb uhg-web-lb --backend-pool-name uhg-web-pool \
+  --upgrade-policy-mode Automatic --custom-data cloud-init.yml \
+  --authentication-type password --admin-username devopsuser --admin-password "$PASS"
+# if the CLI created an NSG for the instances, allow port 80 on it too:
+az network nsg list -g $RG -o table</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> uhg-web-vmss → Instances shows 2 instances in different zones, both Running.</p></div>
+<div class="lab-step"><h4><span class="n">7</span>Check (or add) the probe and the rule</h4>
+  <p class="lede">The rule only sends traffic to instances that pass the probe. Make sure both exist and are linked.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>uhg-web-lb → <b>Backend pools</b>: both instances listed.</li><li><b>Health probes</b>: if missing, Add → HTTP · port 80 · path <code>/</code> · interval 5 s.</li><li><b>Load balancing rules</b>: TCP 80 → 80 using that probe (edit the rule to select it).</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>FE=$(az network lb frontend-ip list -g $RG --lb-name uhg-web-lb --query "[0].name" -o tsv)
+az network lb probe create -g $RG --lb-name uhg-web-lb -n http-probe \
+  --protocol Http --port 80 --path /
+az network lb rule create -g $RG --lb-name uhg-web-lb -n http-rule \
+  --protocol Tcp --frontend-port 80 --backend-port 80 \
+  --frontend-ip-name $FE --backend-pool-name uhg-web-pool --probe-name http-probe
+az network lb show -g $RG -n uhg-web-lb \
+  --query "{probes:probes[].name, rules:loadBalancingRules[].name}" -o json</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> one probe, one rule on port 80, two instances in the pool.</p></div>
+<div class="lab-step"><h4><span class="n">8</span>Browse through the load balancer</h4>
+  <p class="lede">One public IP, two servers. Many new connections spread across the instances (hash-based, not strict round robin).</p>
+  <div class="code"><div class="code-top"><span>your laptop or Cloud Shell</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>LBIP=$(az network public-ip list -g $RG --query "[?contains(name,'uhg-web-lb') || contains(name,'LB')].ipAddress | [0]" -o tsv)
+echo $LBIP                       # or copy it from uhg-web-lb → Frontend IP configuration
+for i in $(seq 1 10); do curl -s http://$LBIP; echo; done</code></pre></div>
+  <p class="expect"><b>Checkpoint:</b> the output mixes two different hostnames. A browser may show the same one repeatedly — it reuses its connection.</p></div>
+<div class="lab-step"><h4><span class="n">9</span>SSH to one instance through an inbound NAT port</h4>
+  <p class="lede">Instances have no public IPs; the load balancer maps one frontend port to each instance's port 22.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>uhg-web-lb → <b>Inbound NAT rules</b> → open the rule → see which frontend port (50000, 50001…) maps to which instance.</li></ul></div><div><h5>Command</h5><div class="code"><div class="code-top"><span>terminal</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>ssh -p 50000 devopsuser@$LBIP   # instance 1 (password from step 6)
+hostname
+exit</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> you land on a scale-set instance. If you created the scale set with the CLI there's no NAT rule — use the portal to add one, or skip to step 10 (production uses Azure Bastion anyway).</p></div>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
-<div class="stage-divider reveal" id="partC" data-phase="web" data-nav="C · Open the Web" data-slide><span class="sd-num">PART C</span><span class="sd-name">Open the Web Tier</span><span class="sd-sec">The mall is open — but is the shop?</span></div>
+<div class="stage-divider reveal" id="partD" data-phase="scale" data-nav="D · Scale" data-slide><span class="sd-num">PART D</span><span class="sd-name">Scale — by Hand, Then by Rule</span><span class="sd-sec">Make Azure add a server on its own</span></div>
 
-<section class="board wide reveal" id="stepsC" data-slide data-phase="web" data-nav="Steps 5–9">
-  <p class="sec-kicker">part C · steps 5–9</p>
-  <h2 class="sec-title">Make web-vm a website — <span class="scribble">then open the door</span></h2>
-<div class="lab-step"><h4><span class="n">5</span>SSH in and install Apache</h4>
-  <p class="lede">A VM is only an operating system until you install server software. Refresh the package list (like refreshing an app store), then install Apache.</p>
-  <div class="code"><div class="code-top"><span>terminal → web-vm</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>ssh devopsuser@&lt;web-vm-public-ip&gt;
-sudo su -                 # become root
-apt update                # refresh the package repository
-apt install apache2 -y    # install Apache (-y answers yes)
-systemctl status apache2 --no-pager   # active (running)
-curl -I localhost         # HTTP/1.1 200 OK  → works from inside the VM
-lsblk                     # a 32G disk with no mount point = the new data disk</code></pre></div>
-  <p class="expect"><b>Checkpoint:</b> Apache is <i>active (running)</i> and <code>curl -I localhost</code> returns 200 OK.</p></div>
-<div class="lab-step"><h4><span class="n">6</span>Try the website from your laptop — it fails (on purpose)</h4>
-  <p class="lede">Apache is running, the VM has a public IP… and the page still won't load. The IP got you to the mall; the shop's door (port 80) is closed. No rule allows port 80, so the default <code>DenyAllInBound</code> (65500) drops it.</p>
-  <div class="lab-cols"><div><h5>Browser</h5><ul><li>Open <code>http://&lt;web-vm-public-ip&gt;</code> (http, not https).</li></ul></div><div><h5>Or from your laptop's terminal</h5><div class="code"><div class="code-top"><span>terminal (laptop)</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>curl -I --max-time 10 http://&lt;web-vm-public-ip&gt;
-# curl: (28) Connection timed out</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> the page keeps loading and then times out. That's the expected result.</p></div>
-<div class="lab-step"><h4><span class="n">7</span>Allow port 80</h4>
-  <p class="lede">Open exactly one more door: HTTP on port 80, from anywhere. The NSG sits on web-vm's NIC, so the destination is already this VM.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>web-vm → <b>Network settings</b> → <b>Create port rule</b> → Inbound port rule.</li><li>Source: Any · Source port ranges: * · Destination: Any · Service: <b>HTTP</b> (port 80, TCP) · Action: <b>Allow</b> · Priority: <b>301</b> · Name: <code>Allow-HTTP</code> → Add.</li><li>Refresh the browser.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az network nsg rule create -g $RG --nsg-name web-vm-nsg -n Allow-HTTP \
-  --priority 301 --direction Inbound --access Allow --protocol Tcp \
-  --source-address-prefixes '*' --source-port-ranges '*' \
-  --destination-address-prefixes '*' --destination-port-ranges 80</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> the <b>Apache2 Ubuntu Default Page</b> appears. Screenshot it.</p></div>
-<div class="lab-step"><h4><span class="n">8</span>Flip it to Deny — and back</h4>
-  <p class="lede">Prove the NSG is in control: nothing changes on the server, yet the website disappears.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Click the <code>Allow-HTTP</code> rule → Action: <b>Deny</b> → Save → refresh the browser (use a private window if it's cached).</li><li>Set it back to <b>Allow</b> → Save.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az network nsg rule update -g $RG --nsg-name web-vm-nsg -n Allow-HTTP --access Deny
-# test: curl -I --max-time 10 http://&lt;web-vm-public-ip&gt;   → times out
-az network nsg rule update -g $RG --nsg-name web-vm-nsg -n Allow-HTTP --access Allow</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> Deny → blocked · Allow → the page is back.</p></div>
-<div class="lab-step"><h4><span class="n">9</span>See priority win</h4>
-  <p class="lede">Add a <b>deny</b> for port 80 with a <b>lower number</b> (250) than the allow (301). The NSG checks 250 first, it matches, and it stops — the allow is never reached.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Create port rule → Source Any · Service HTTP · Action <b>Deny</b> · Priority <b>250</b> · Name <code>Deny-HTTP-Test</code> → Add → refresh: blocked.</li><li>Delete <code>Deny-HTTP-Test</code> → refresh: the page is back.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az network nsg rule create -g $RG --nsg-name web-vm-nsg -n Deny-HTTP-Test \
-  --priority 250 --direction Inbound --access Deny --protocol Tcp \
-  --source-address-prefixes '*' --source-port-ranges '*' \
-  --destination-address-prefixes '*' --destination-port-ranges 80
-# test → blocked, even though Allow-HTTP (301) exists
-az network nsg rule delete -g $RG --nsg-name web-vm-nsg -n Deny-HTTP-Test
-az network nsg rule list -g $RG --nsg-name web-vm-nsg -o table</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> you can explain why the deny at 250 beat the allow at 301. Try the <a href="../Azure-VMs-Pricing-Ports-and-NSG.html#priority">rule evaluator</a> in the notes too.</p></div>
+<section class="board wide reveal" id="stepsD" data-slide data-phase="scale" data-nav="Steps 10–14">
+  <p class="sec-kicker">part D · steps 10–14</p>
+  <h2 class="sec-title">Let demand <span class="scribble">decide</span></h2>
+<div class="lab-step"><h4><span class="n">10</span>Scale out manually to 3</h4>
+  <p class="lede">Horizontal scaling with no downtime: the third instance boots from the golden image and joins the backend pool on its own.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>uhg-web-vmss → <b>Scaling</b> → instance count <b>3</b> → Save.</li><li>Instances: three VMs, spread across zones 1, 2, 3.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az vmss scale -g $RG -n uhg-web-vmss --new-capacity 3
+az vm list -g $RG --query "[?contains(name,'uhg-web-vmss')].{name:name, zone:zones[0]}" -o table
+for i in $(seq 1 15); do curl -s http://$LBIP; echo; done</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> three hostnames in the curl output; three zones in the table.</p></div>
+<div class="lab-step"><h4><span class="n">11</span>Turn on autoscale</h4>
+  <p class="lede">Hand the decision to Azure Monitor: between 2 and 5 instances, driven by average CPU.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>uhg-web-vmss → <b>Scaling</b> → <b>Custom autoscale</b> → Scale based on a metric.</li><li>Instance limits: minimum <b>2</b>, maximum <b>5</b>, default <b>2</b>.</li><li>Add a rule: Percentage CPU · Greater than <b>70</b> · duration <b>5</b> min · Increase count by <b>1</b> · cool down 5 min.</li><li>Add a rule: Percentage CPU · Less than <b>30</b> · duration <b>10</b> min · Decrease count by <b>1</b> · cool down 5 min → Save.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az monitor autoscale create -g $RG -n uhg-web-autoscale \
+  --resource uhg-web-vmss --resource-type Microsoft.Compute/virtualMachineScaleSets \
+  --min-count 2 --max-count 5 --count 2
+az monitor autoscale rule create -g $RG --autoscale-name uhg-web-autoscale \
+  --condition "Percentage CPU &gt; 70 avg 5m" --scale out 1
+az monitor autoscale rule create -g $RG --autoscale-name uhg-web-autoscale \
+  --condition "Percentage CPU &lt; 30 avg 10m" --scale in 1</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> Scaling shows Custom autoscale with two rules. With idle CPU, autoscale removes the third instance within ~15 minutes (back to the minimum, 2) — that is the scale-in rule working.</p></div>
+<div class="lab-step"><h4><span class="n">12</span>Create a Monday rush — burn the CPU</h4>
+  <p class="lede">Run a CPU loop on every instance for 15 minutes. Average CPU passes 70% and the scale-out rule fires. (No packages to install — the instances have no internet, and don't need it.)</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>For each instance: open it (Virtual machines list) → <b>Run command</b> → RunShellScript → paste the script → Run.</li><li>Then watch uhg-web-vmss → <b>Instances</b> and Scaling → <b>Run history</b>.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>BURN='for i in $(seq $(nproc)); do systemd-run --unit=burn$i timeout 900 sh -c "while :; do :; done"; done'
+for VM in $(az vm list -g $RG --query "[?contains(name,'uhg-web-vmss')].name" -o tsv); do
+  az vm run-command invoke -g $RG -n $VM --command-id RunShellScript --scripts "$BURN" -o none
+done
+# wait 5–10 minutes, then:
+az vm list -g $RG --query "[?contains(name,'uhg-web-vmss')].name" -o tsv</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> after the 5-minute window plus boot time (roughly 5–10 minutes), a new instance appears and a new hostname shows up in the curl loop.</p></div>
+<div class="lab-step"><h4><span class="n">13</span>End the rush — watch it scale in</h4>
+  <p class="lede">The burn stops by itself after 15 minutes (or stop it now). CPU drops below 30%, and after the 10-minute window autoscale removes instances one by one — never below 2.</p>
+  <div class="code"><div class="code-top"><span>bash — stop the burn early (optional)</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>for VM in $(az vm list -g $RG --query "[?contains(name,'uhg-web-vmss')].name" -o tsv); do
+  az vm run-command invoke -g $RG -n $VM --command-id RunShellScript \
+    --scripts "systemctl stop 'burn*'" -o none
+done</code></pre></div>
+  <p class="expect"><b>Checkpoint:</b> Run history shows a scale-out event followed by scale-in events; the instance count returns to 2.</p></div>
+<div class="lab-step"><h4><span class="n">14</span>Optional — see the health probe protect users</h4>
+  <p class="lede">Break Apache on one instance: the probe fails and the load balancer stops sending it traffic.</p>
+  <div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>VM1=$(az vm list -g $RG --query "[?contains(name,'uhg-web-vmss')].name | [0]" -o tsv)
+az vm run-command invoke -g $RG -n $VM1 --command-id RunShellScript --scripts "systemctl stop apache2" -o none
+sleep 30; for i in $(seq 1 10); do curl -s http://$LBIP; echo; done      # VM1's hostname never appears
+az vm run-command invoke -g $RG -n $VM1 --command-id RunShellScript --scripts "systemctl start apache2" -o none</code></pre></div>
+  <p class="expect"><b>Checkpoint:</b> users never saw an error — the broken instance simply left the rotation.</p></div>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
-<div class="stage-divider reveal" id="partD" data-phase="private" data-nav="D · Lock the DB" data-slide><span class="sd-num">PART D</span><span class="sd-name">Reach and Lock the DB VM</span><span class="sd-sec">Private is not the same as isolated</span></div>
+<div class="stage-divider reveal" id="partE" data-phase="clean" data-nav="E · Clean Up" data-slide><span class="sd-num">PART E</span><span class="sd-name">Clean Up &amp; Check</span><span class="sd-sec">Autoscale keeps 2 VMs alive — delete it all</span></div>
 
-<section class="board wide reveal" id="stepsD" data-slide data-phase="private" data-nav="Steps 10–13">
-  <p class="sec-kicker">part D · steps 10–13</p>
-  <h2 class="sec-title">Two hops in — <span class="scribble red">then only one door</span></h2>
-<div class="lab-step"><h4><span class="n">10</span>Hop from web-vm to db-vm</h4>
-  <p class="lede">db-vm has no public IP, so your laptop can't reach it. But web-vm is inside the same VNet — and by default every VM in a VNet can reach every other (rule <code>AllowVnetInBound</code>, 65000). db-vm has no NSG at all yet, so nothing stops it.</p>
-  <div class="code"><div class="code-top"><span>terminal → web-vm → db-vm</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code># from your laptop
-ssh devopsuser@&lt;web-vm-public-ip&gt;     # hop 1
-# now on web-vm
-ssh devopsuser@10.0.1.4              # hop 2 → db-vm's private IP
-hostname                             # db-vm
-exit                                 # back to web-vm (stay here for step 11)</code></pre></div>
-  <p class="expect"><b>Checkpoint:</b> you reached db-vm. Also try <code>ssh devopsuser@10.0.1.4</code> from your laptop — it can't connect, because a private IP isn't routable from the internet.</p></div>
-<div class="lab-step"><h4><span class="n">11</span>Give db-subnet an NSG and deny SSH from web-vm</h4>
-  <p class="lede">Attach an NSG to the whole <b>db-subnet</b>, so every database VM added later is covered too. Then deny SSH from web-vm's IP with a priority far below 65000.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Network security groups → Create → <code>db-subnet-nsg</code> · webapp-rg · Canada Central.</li><li>db-subnet-nsg → <b>Subnets</b> → Associate → web-vnet / db-subnet.</li><li>Inbound security rules → Add: Source <b>IP Addresses</b> <code>10.0.0.4</code> · Source ports * · Destination Any · Service SSH (22) · Action <b>Deny</b> · Priority <b>100</b> · Name <code>SSH-from-web</code>.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az network nsg create -g $RG -n db-subnet-nsg -l $LOC
-az network vnet subnet update -g $RG --vnet-name $VNET -n db-subnet \
-  --network-security-group db-subnet-nsg
-az network nsg rule create -g $RG --nsg-name db-subnet-nsg -n SSH-from-web \
-  --priority 100 --direction Inbound --access Deny --protocol Tcp \
-  --source-address-prefixes 10.0.0.4 --source-port-ranges '*' \
-  --destination-address-prefixes '*' --destination-port-ranges 22</code></pre></div></div></div>
-  <div class="code"><div class="code-top"><span>on web-vm</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>ssh -o ConnectTimeout=10 devopsuser@10.0.1.4
-# ssh: connect to host 10.0.1.4 port 22: Connection timed out</code></pre></div>
-  <p class="expect"><b>Checkpoint:</b> no password prompt — it just times out. Rule 100 matched first; 65000 was never reached.</p></div>
-<div class="lab-step"><h4><span class="n">12</span>Switch the rule to Allow</h4>
-  <p class="lede">Same rule, opposite action. The password prompt comes back immediately.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Open <code>SSH-from-web</code> → Action <b>Allow</b> → Save.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az network nsg rule update -g $RG --nsg-name db-subnet-nsg -n SSH-from-web --access Allow
-# on web-vm: ssh devopsuser@10.0.1.4   → password prompt</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> SSH laptop → web-vm → db-vm works again. Screenshot the db-vm prompt.</p></div>
-<div class="lab-step"><h4><span class="n">13</span>Lock it down: only web-vm may enter</h4>
-  <p class="lede">Right now any VM in the VNet could still reach db-vm through the default <code>AllowVnetInBound</code>. Add a deny for the whole VNet <b>after</b> your allow — so web-vm gets in, and nobody else does.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>db-subnet-nsg → Inbound security rules → Add: Source <b>Service Tag</b> <code>VirtualNetwork</code> · Destination Any · port * · Protocol Any · Action <b>Deny</b> · Priority <b>200</b> · Name <code>Deny-VNet-Rest</code>.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az network nsg rule create -g $RG --nsg-name db-subnet-nsg -n Deny-VNet-Rest \
-  --priority 200 --direction Inbound --access Deny --protocol '*' \
-  --source-address-prefixes VirtualNetwork --source-port-ranges '*' \
-  --destination-address-prefixes '*' --destination-port-ranges '*'
-az network nsg rule list -g $RG --nsg-name db-subnet-nsg -o table</code></pre></div></div></div>
-  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Priority</th><th scope="col">Rule on db-subnet-nsg</th><th scope="col">Effect</th></tr></thead><tbody>
-    <tr><th scope="row">100</th><td>SSH-from-web · 10.0.0.4 → 22 · Allow</td><td>web-vm can SSH in</td></tr>
-    <tr><th scope="row">200</th><td>Deny-VNet-Rest · VirtualNetwork → any · Deny</td><td>every other VNet source is blocked</td></tr>
-    <tr><th scope="row">65000</th><td>AllowVnetInBound (default)</td><td>never reached for VNet traffic now</td></tr>
-  </tbody></table></div>
-  <p class="expect"><b>Checkpoint:</b> SSH from web-vm still works (rule 100). In a real system the next rule would allow the app tier on the database port (e.g. 3306) — and nothing else.</p></div>
-</section>
-<div class="connector" aria-hidden="true"></div>
-
-<div class="stage-divider reveal" id="partE" data-phase="clean" data-nav="E · Clean Up" data-slide><span class="sd-num">PART E</span><span class="sd-name">Clean Up &amp; Check</span><span class="sd-sec">Leave nothing running, nothing billing</span></div>
-
-<section class="board wide reveal" id="stepsE" data-slide data-phase="clean" data-nav="Step 14">
-  <p class="sec-kicker">part E · step 14</p>
+<section class="board wide reveal" id="stepsE" data-slide data-phase="clean" data-nav="Step 15">
+  <p class="sec-kicker">part E · step 15</p>
   <h2 class="sec-title">Delete the <span class="scribble red">resource group</span></h2>
-<div class="lab-step"><h4><span class="n">14</span>Delete everything in one go</h4>
-  <p class="lede">Two VMs, two disks plus a data disk, NICs, a public IP, two NSGs and a VNet — one delete removes them all.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Resource groups → <b>webapp-rg</b> → Delete resource group → type the name → Delete.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az group delete --name $RG --yes --no-wait
+<div class="lab-step"><h4><span class="n">15</span>Delete everything in one go</h4>
+  <p class="lede">Scale set, instances, load balancer, public IPs, gallery, image versions, NSG and VNet all go with the group. Stopping the scale set is not enough — autoscale would start instances again.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Resource groups → <b>uhg-vmss-rg</b> → Delete resource group → type the name → Delete.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az group delete --name $RG --yes --no-wait
 az group exists --name $RG      # repeat until it prints false</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> <code>false</code> — nothing left running, nothing left billing.</p></div>
+  <p class="expect"><b>Checkpoint:</b> <code>false</code>.</p></div>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
@@ -1025,29 +1071,30 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
   <p class="sec-kicker">if something goes wrong</p>
   <h2 class="sec-title">Troubleshooting</h2>
   <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Symptom</th><th scope="col">Likely cause</th><th scope="col">Fix</th></tr></thead><tbody>
-    <tr><th scope="row">web-vnet missing in the VM's Networking tab</th><td>VM region ≠ VNet region</td><td>Set the VM's region to Canada Central (the VNet's region)</td></tr>
-    <tr><th scope="row">Apache page still loading after step 7</th><td>Typed https, browser cache, or the rule is on the wrong NSG</td><td>Use <code>http://</code>, try a private window; the rule must be on web-vm-nsg</td></tr>
-    <tr><th scope="row">Page blocked although Allow-HTTP exists</th><td>A deny with a lower priority number (e.g. the step 9 test rule)</td><td>Delete or renumber the deny</td></tr>
-    <tr><th scope="row">Rule saved but nothing changed</th><td>Rules take a few seconds; existing connections may persist</td><td>Wait 30 s, open a new browser window / new SSH session</td></tr>
-    <tr><th scope="row">“Priority already in use”</th><td>Two rules in one direction can't share a priority</td><td>Pick another number (e.g. 310)</td></tr>
-    <tr><th scope="row">SSH to 10.0.1.4 times out with no rules</th><td>db-vm still starting, or you ran it from your laptop instead of web-vm</td><td>Run it from web-vm; check db-vm is Running</td></tr>
-    <tr><th scope="row"><code>apt update</code> fails on db-vm</th><td>No public IP and no default outbound access (newer “private subnet” setting)</td><td>Not needed for this lab; outbound for private VMs uses a NAT Gateway (later chapter)</td></tr>
-    <tr><th scope="row">Size not available</th><td>Quota or region limits on the subscription</td><td>Pick another 2 vCPU / 4 GB size or request a quota increase</td></tr>
+    <tr><th scope="row">Golden image missing in the scale set's image list</th><td>Image version still creating, or different region</td><td>Wait for version 1.0.0 to show Succeeded; replicate it to the scale set's region</td></tr>
+    <tr><th scope="row">“Security type mismatch” when creating the scale set</th><td>Image definition and scale set use different security types</td><td>Use Standard for the base VM, the definition and the scale set (or Trusted launch for all three)</td></tr>
+    <tr><th scope="row">Load balancer IP times out</th><td>No rule/probe, NSG doesn't allow 80, or Apache not running</td><td>Step 7; check subnet NSG rule 100; check probe status in Insights / Metrics</td></tr>
+    <tr><th scope="row">Page shows “golden image 1.0.0” not the hostname</th><td>Custom data not set, or written after instances were created</td><td>Custom data runs only at first boot — set it on the scale set and add new instances</td></tr>
+    <tr><th scope="row">Always the same hostname in the browser</th><td>Browser reuses one connection (hash-based distribution)</td><td>Use the curl loop — each curl opens a new connection</td></tr>
+    <tr><th scope="row">Autoscale never adds an instance</th><td>CPU not above 70% for 5 min, already at max, or in cool-down</td><td>Check Metrics → Percentage CPU; check Run history; run the burn on every instance</td></tr>
+    <tr><th scope="row">Instances can't <code>apt update</code></th><td>Flexible scale-set instances have no default outbound internet</td><td>Bake software into the image, or add a NAT Gateway to vmss-subnet</td></tr>
+    <tr><th scope="row">SSH -p 50000 refused</th><td>No inbound NAT rule, or NSG blocks 22</td><td>Add the NAT rule (portal); allow 22 on the subnet NSG</td></tr>
+    <tr><th scope="row">Can't log in to the golden VM any more</th><td>Expected — deprovision deleted the user</td><td>Capture it and delete it</td></tr>
   </tbody></table></div>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
 <section class="stage stage--project wide reveal" id="submit" data-slide data-phase="clean" data-nav="Submit">
   <span class="stamp proj-stamp">SUBMIT</span>
-  <h2 class="sec-title" style="margin-top:.4rem">What to hand in</h2>
+  <h2 class="sec-title" style="margin-top:.4rem">What to hand in (post in the group)</h2>
   <ol class="steps">
-    <li>Your own version of the architecture diagram (RG, VNet, SN1 with VM1 — public IP yes, NSG 80; SN2 with VM2 — public IP no, NSG 22 from VM1).</li>
-    <li>Screenshot: the browser timing out (step 6) and the Apache default page (step 7).</li>
-    <li>Screenshot: SSH laptop → web-vm → db-vm, with <code>hostname</code> showing db-vm.</li>
-    <li>Screenshot: the inbound rules of both NSGs, with one sentence per rule explaining why it exists.</li>
+    <li>Your own architecture drawing: golden image → scale set across zones → load balancer → users, plus autoscale.</li>
+    <li>The gallery showing your image version 1.0.0.</li>
+    <li>The curl loop output with two or three different hostnames.</li>
+    <li>The autoscale settings (min/max and both rules) and the Run history with a scale-out event.</li>
     <li>A screenshot showing the resource group deleted.</li>
   </ol>
-  <p class="sticky wide">Coming next: outbound rules, subnet-level NSG design, Application Security Groups, multiple VNets, NAT Gateway and load balancers.</p>
+  <p class="sticky wide">Coming next: NAT Gateway for private instances, Azure Bastion, and landing zones.</p>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
@@ -1056,31 +1103,31 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
     <div><p class="sec-kicker">click to reveal the answer</p><h2 class="sec-title" style="margin:0">Check Your Understanding</h2></div>
     <button class="btn" type="button" id="btnTermsAll" aria-pressed="false">Open all answers</button>
   </div>
-  <h3 class="qa-group">Day 3 lab</h3><div class="qa-list"><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa1"><span class="qn">1</span><span class="term-name">Apache was running and the VM had a public IP, but the page didn&#x27;t load. Why?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa1"><div class="term-body"><p>No inbound rule allowed TCP 80, so the default DenyAllInBound (65500) dropped the traffic. The IP reaches the server; the port must also be allowed.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa2"><span class="qn">2</span><span class="term-name">Why did the deny at 250 block the site while the allow at 301 existed?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa2"><div class="term-body"><p>NSG rules are evaluated from the lowest priority number up and the first match wins. 250 matched first, so 301 was never evaluated.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa3"><span class="qn">3</span><span class="term-name">How could web-vm SSH to db-vm before any rules were written?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa3"><div class="term-body"><p>Both VMs are in the same VNet and the default rule AllowVnetInBound (65000) permits all traffic inside the VNet.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa4"><span class="qn">4</span><span class="term-name">Why attach db-subnet-nsg to the subnet instead of db-vm&#x27;s NIC?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa4"><div class="term-body"><p>A subnet NSG protects every resource in the subnet, including database VMs added later, without extra configuration.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa5"><span class="qn">5</span><span class="term-name">Why add Deny-VNet-Rest at 200 after allowing web-vm at 100?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa5"><div class="term-body"><p>To override AllowVnetInBound so that only web-vm (rule 100) can reach the DB tier; every other VNet source hits the deny at 200.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa6"><span class="qn">6</span><span class="term-name">Your laptop can&#x27;t SSH to 10.0.1.4. Why, and how do admins reach such VMs?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa6"><div class="term-body"><p>10.0.1.4 is a private IP that isn&#x27;t routable over the internet and db-vm has no public IP. Admins go through a jump host in the VNet, Azure Bastion, or a VPN.</p></div></div></article></div>
+  <h3 class="qa-group">Day 5 lab</h3><div class="qa-list"><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa1"><span class="qn">1</span><span class="term-name">Why did you run waagent -deprovision+user before capturing?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa1"><div class="term-body"><p>To generalise the VM so every instance created from the image gets its own hostname, host keys and admin account.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa2"><span class="qn">2</span><span class="term-name">Why did the image definition, base VM and scale set all use the Standard security type?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa2"><div class="term-body"><p>The scale set&#x27;s security type must match what the image definition supports; mixing Standard and Trusted launch causes a deployment error.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa3"><span class="qn">3</span><span class="term-name">Why did the curl loop show different hostnames but the browser didn&#x27;t?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa3"><div class="term-body"><p>The load balancer hashes each connection; curl opens a new connection every time, while a browser reuses one.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa4"><span class="qn">4</span><span class="term-name">Why didn&#x27;t the instances need internet access?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa4"><div class="term-body"><p>Apache was baked into the golden image and cloud-init only wrote a local file — so no packages were downloaded at boot.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa5"><span class="qn">5</span><span class="term-name">What made autoscale add an instance?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa5"><div class="term-body"><p>Average Percentage CPU stayed above 70% for 5 minutes, triggering the scale-out rule (+1), within the maximum of 5.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa6"><span class="qn">6</span><span class="term-name">Why did the instance count go back to 2 and not lower?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa6"><div class="term-body"><p>The autoscale profile&#x27;s minimum is 2.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa7"><span class="qn">7</span><span class="term-name">What happened when Apache stopped on one instance?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa7"><div class="term-body"><p>Its health probe failed, so the load balancer stopped sending it new connections — users kept getting answers from the others.</p></div></div></article></div>
 </section>
 
 <section class="journey" id="journey" data-slide data-phase="clean" data-nav="★ Lab Recap">
   <p class="sec-kicker">the whole lab, end to end</p>
-  <h2 class="sec-title"><span class="scribble red">DAY 03 LAB RECAP</span></h2>
+  <h2 class="sec-title"><span class="scribble red">DAY 05 LAB RECAP</span></h2>
   <div class="board journey-board tape reveal">
     <div class="journey-controls">
       <button class="btn primary" type="button" id="btnPlay">▶ Play the lab story</button>
       <button class="btn" type="button" id="btnReset">↺ Reset</button>
     </div>
-    <p class="journey-caption" id="journeyCaption" aria-live="polite">Press play — from two empty subnets to a locked-down database.</p>
+    <p class="journey-caption" id="journeyCaption" aria-live="polite">Press play — from one hand-built server to an autoscaling fleet.</p>
     <div class="journey-map" id="journeyMap"></div>
   </div>
   <div class="closing reveal">
-    <blockquote>“The IP address gets you to the mall. The port gets you to the shop. The NSG decides whether the shop's door is open — and for whom.”</blockquote>
-    <div><span class="next-box">REVISE → CONCEPT NOTES <a href="../Azure-VMs-Pricing-Ports-and-NSG.html">open the notes ↗</a></span></div>
+    <blockquote>“You built one server by hand. Azure built the rest — and decided how many.”</blockquote>
+    <div><span class="next-box">REVISE → DAY 5 CONCEPT NOTES <a href="../05-Azure-VM-Scale-Sets-Golden-Images-Load-Balancer-and-Autoscale.html">open the notes ↗</a></span></div>
   </div>
 </section>
 
 </main>
 
 <footer>
-  <p class="foot-main">Day 03 Lab · Web VM and Private DB VM Secured with NSG</p>
-  <p class="keys">Shortcuts: <kbd>P</kbd> presentation mode · <kbd>J</kbd> play the lab story · <kbd>←</kbd>/<kbd>→</kbd> previous/next slide (in presentation) · <kbd>Esc</kbd> close / exit · <a href="../Azure-VMs-Pricing-Ports-and-NSG.html">Concept notes</a> · <a href="Lab-Create-First-Azure-VM-and-Connect-with-SSH.html">Day 2 lab</a></p>
+  <p class="foot-main">Day 05 Lab · Golden Image, VM Scale Set, Load Balancer and Autoscale</p>
+  <p class="keys">Shortcuts: <kbd>P</kbd> presentation mode · <kbd>J</kbd> play the lab story · <kbd>←</kbd>/<kbd>→</kbd> previous/next slide (in presentation) · <kbd>Esc</kbd> close / exit · <a href="../05-Azure-VM-Scale-Sets-Golden-Images-Load-Balancer-and-Autoscale.html">Concept notes</a> · <a href="04-Lab-Connect-Frontend-and-Backend-VNets-with-VNet-Peering.html">Day 4 lab</a></p>
 </footer>
 
 <div class="present-bar" aria-label="Presentation controls" role="toolbar">
@@ -1111,21 +1158,19 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
      [display name, short answer, the problem it solves]
   ------------------------------------------------------------------ */
   var WHY_LIST = [
-    ["Ticket", "Every request leaves a record.", "Jira / ServiceNow / a form: who asked, what for, who approved — the answer when a bill or an incident arrives later."],
-    ["Naming Convention", "A name that explains itself.", "Location · workload · environment · department · number — so USWEBPRPEA001 tells you it's a US production web server for pediatrics."],
-    ["Approvals", "Somebody must agree to pay.", "Business owner and application owner approve the spec and the monthly cost by email before anything is built."],
-    ["Pricing Calculator", "Know the monthly cost first.", "Azure's official tool prices every component — VM, disk, public IP — for the approval mail."],
-    ["VM Series", "Match the family to the workload.", "B burstable, D general purpose, E memory, F compute, L storage, H HPC, N GPU."],
-    ["Resource Group", "One container, one lifecycle.", "Holds everything for the app; delete it and every resource inside is gone — and stops billing."],
-    ["VNet", "A private network for the app.", "An isolated address space (10.0.0.0/16) in one region where the VMs live."],
-    ["Subnet", "A slice of the VNet.", "Separate tiers (web, db) into their own ranges so each gets its own rules."],
-    ["Virtual Machine", "The compute that runs the app.", "Virtual CPU, RAM, disk and NIC — accessed remotely, billed per second."],
-    ["Public IP", "Reachable from the internet.", "Only for VMs that must be reached directly; static so it never changes."],
-    ["SSH", "Remote admin login.", "Encrypted login to Linux on port 22 — the 'plumber's door' to the server."],
-    ["Ports", "Which application, on that server?", "The IP gets you to the mall; the port is the shop number: 22 SSH, 80 HTTP, 443 HTTPS, 3306 MySQL."],
-    ["NSG", "Only the right traffic gets in.", "Allow/deny rules by source, port and priority on a NIC or subnet — without touching the server."],
-    ["Private DB VM", "Databases never face the internet.", "No public IP; reachable only from the web/back-end VM inside the VNet."],
-    ["Cleanup", "Nothing left billing.", "Delete the resource group — not resource by resource."]
+    ["One VM", "A single point of failure.", "One server has a fixed capacity and, if it fails or is patched, the application is down."],
+    ["Vertical Scaling", "Make the VM bigger.", "Resize (e.g. B2ms → B4ms). Needs a restart and hits a ceiling — the largest size."],
+    ["Horizontal Scaling", "Add more VMs.", "Run vm1…vm5 side by side behind a load balancer; add or remove VMs as load changes."],
+    ["Availability Zones", "Survive a datacenter failure.", "Spread instances across zones 1, 2, 3 — independent power, cooling and network."],
+    ["Golden Image", "Build once, copy many times.", "A VM customised with your software, generalised and captured, so every new instance starts ready."],
+    ["Compute Gallery", "A library for your images.", "Azure Compute Gallery stores image definitions and versions, and replicates them to regions."],
+    ["Load Balancer", "One front door for many VMs.", "A public IP that spreads traffic across healthy instances, using a health probe."],
+    ["Health Probe", "Only send traffic to healthy VMs.", "The load balancer checks each instance (e.g. HTTP / on port 80) and skips the ones that fail."],
+    ["Scale Set", "Identical VMs managed as one.", "A Virtual Machine Scale Set creates, spreads and removes VM instances from one model."],
+    ["Autoscale", "Capacity follows demand.", "Rules on metrics (CPU > 70% → +1, CPU < 30% → −1) between a minimum and maximum."],
+    ["NAT Gateway", "Outbound internet for private instances.", "Scale-set instances have no public IPs; a NAT gateway gives them controlled outbound access."],
+    ["Bastion", "Admin access without public IPs.", "Reach private instances securely — or via load balancer NAT ports in a lab."],
+    ["Cleanup", "Nothing left billing.", "Delete the resource group — scale set, load balancer, gallery, IPs all go with it."]
   ];
   var WHY = {};
   WHY_LIST.forEach(function (w) { WHY[w[0].toLowerCase()] = w; });
@@ -1309,7 +1354,7 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
     return '<li><a href="#' + t.id + '" data-target="' + t.id + '"><span class="dot" aria-hidden="true"></span>' + esc(t.getAttribute('data-nav')) + '</a></li>';
   }).join('');
   var navLinks = $$('a', navList);
-  var phaseOrder = ['prepare', 'build', 'web', 'private', 'clean'];
+  var phaseOrder = ['prepare', 'image', 'vmss', 'scale', 'clean'];
   var phaseBtns = $$('.phase');
 
   function setActive(target) {
@@ -1353,16 +1398,16 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
 
   /* ---------------- THE JOURNEY map ---------------- */
   var JOURNEY = [
-    ["RG + VNet|+ 2 subnets", "net", "web-subnet 10.0.0.0/24 and db-subnet 10.0.1.0/24."],
-    ["web-vm", "server", "Public IP, NSG with SSH, data disk, tags."],
-    ["db-vm", "db", "No public IP, no NSG — private by design."],
-    ["Install|Apache", "rocket", "apt update, apt install apache2 -y."],
-    ["Page|times out", "alert", "Port 80 isn't allowed yet — DenyAllInBound."],
-    ["Allow|port 80", "shield", "Allow-HTTP at 301 — the page loads."],
-    ["Deny wins|at 250", "sign", "Lowest number first; first match stops."],
-    ["Hop to|db-vm", "term", "laptop → web-vm → 10.0.1.4."],
-    ["Deny, then|allow SSH", "lock", "db-subnet-nsg rule 100 decides."],
-    ["Only web-vm|may enter", "shield", "Deny the rest of the VNet at 200."],
+    ["Network|+ NSG", "net", "vmss-subnet with HTTP and SSH allowed."],
+    ["Base VM", "server", "Ubuntu, Standard security type."],
+    ["Apache", "rocket", "Installed once, inside the image."],
+    ["Deprovision", "eraser", "The VM forgets who it was."],
+    ["Capture", "layers", "uhg-apache-ubuntu 1.0.0 in the gallery."],
+    ["Scale set|+ LB", "server", "2 instances, zones 1–3, no public IPs."],
+    ["curl loop", "term", "Two hostnames behind one IP."],
+    ["Scale to 3", "layers", "No downtime."],
+    ["Autoscale|rules", "graph", "Min 2 · max 5 · 70% / 30%."],
+    ["Burn CPU", "alert", "A new instance appears."],
     ["Delete|the RG", "alert", "Nothing left running, nothing left billing."]
   ];
   var map = document.getElementById('journeyMap');
@@ -1436,7 +1481,7 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
   }
 
   function setCaption(i) {
-    if (i < 0) { caption.innerHTML = 'Press play — from two empty subnets to a locked-down database.'; return; }
+    if (i < 0) { caption.innerHTML = 'Press play — from one hand-built server to an autoscaling fleet.'; return; }
     var j = JOURNEY[i];
     caption.innerHTML = '<span class="step">Step ' + (i + 1) + ' / ' + JOURNEY.length + '</span> — ' + esc(j[0].replace('|', ' ')) + ': ' + esc(j[2]);
   }
@@ -1474,7 +1519,7 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
       else {
         jPlaying = false;
         jPacket.setAttribute('visibility', 'hidden');
-        caption.innerHTML = '<span class="step">Done.</span> One door open for users, <span class="hl">one door for the web VM only</span>.';
+        caption.innerHTML = '<span class="step">Done.</span> One server by hand — <span class="hl">the rest by Azure</span>.';
       }
     }
     jRaf = requestAnimationFrame(frame);
@@ -1624,29 +1669,18 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
     runSim();
   }
 
-  /* clickable architectures (two diagrams, one info panel each) */
+  /* clickable architecture — Day 5 */
   var HOT = {
-    "laptop": ["Your laptop", "Admins manage the VM remotely.", "Mac Terminal or Windows Command Prompt — no PuTTY needed.", "ssh devopsuser@<public-ip> → accept the fingerprint → password.", "Assignment 1: screenshot of the logged-in prompt.", "What port does SSH use?", "TCP 22 (RDP for Windows uses 3389)."],
-    "rg": ["Resource group · UHG-RG", "Everything for this app should share one lifecycle and one delete button.", "A logical container; its own region only stores metadata.", "Create it first; delete it last — deleting it removes everything inside.", "UHG-RG holds the VNet, NIC, public IP, disk, NSG and VM.", "Must resources be in the RG's region?", "No. The RG is logical; resources can be in any region."],
-    "vnet": ["VNet · uhg-vnet · 10.0.0.0/16", "The VM needs a private network you control.", "An isolated network in one region with 65,536 addresses.", "Created before the VM; the VM must be in the same region.", "uhg-vnet in West US.", "Why doesn't my VNet show in the VM wizard?", "The VM's region (or subscription) differs from the VNet's."],
-    "subnet": ["Subnet · webapps · 10.0.1.0/24", "Different tiers need their own ranges and rules.", "A /24 slice: 256 addresses, 251 usable.", "Azure reserves .0, .1, .2, .3 and .255 — the first VM gets .4.", "USWEBPRPEA001 gets 10.0.1.4.", "How many usable IPs in a /24 Azure subnet?", "251 (256 minus 5 reserved)."],
-    "vm": ["VM · USWEBPRPEA001", "The customer asked for a server to host a web app.", "Standard_B2s: 2 vCPU, 4 GB RAM, Ubuntu, 30 GB OS disk.", "Named by convention, priced, approved, then created in the subnet.", "US · WEB · PR · PEA · 001.", "Why B-series here?", "Low-cost burstable compute is enough for a small web front end; resize later if needed."],
-    "pip": ["Public IP", "Users and admins must reach this VM from the internet.", "A separate Azure resource attached to the NIC; Standard SKU, static.", "Created in the Networking tab; copied from Overview for SSH.", "≈ $2–4 a month on top of the VM.", "Static or dynamic for public apps?", "Static — it must not change after a reboot."],
-    "nsga": ["NSG on the NIC", "Even with a public IP, only allowed ports are reachable.", "Network security group created by the wizard with an SSH rule.", "Allow selected ports → SSH (22) → priority 300 rule.", "Port 80 isn't open yet — that comes on Day 3.", "Is 22 open to Any OK in production?", "No — restrict to known IPs, use keys, or use Bastion."],
-    "calc": ["Cost estimate", "Nobody approves a number they haven't seen.", "Pricing Calculator: VM + disk + public IP.", "≈ $32.56 VM + $1.54 disk + $2 IP ≈ $36.72 / month.", "Screenshot attached to the approval mail.", "How do you estimate Azure cost?", "Azure Pricing Calculator before; Cost Management after."],
-    "tagsA": ["Name + tags", "Find the owner, environment and cost centre instantly.", "A naming convention plus name:value tags.", "Tags tab in the wizard (owner, cost-center, environment, created-on).", "Filter All resources by requested-by.", "Are tags inherited from the RG?", "Not by default — apply them per resource or with Azure Policy."],
-    "user2": ["Internet user", "Customers must reach the web application.", "Anyone on the internet with a browser.", "http://vm1-public-ip → NSG rule 301 allows port 80 → Apache.", "Apache2 Default Page loads once port 80 is allowed.", "Why did the page hang before?", "No inbound rule allowed TCP 80, so DenyAllInBound applied."],
-    "admin2": ["Admin", "Someone must manage both VMs.", "An engineer with the VM password (or key).", "SSH to vm1's public IP (22), then SSH from vm1 to vm2's private IP.", "ssh devopsuser@10.0.1.4 from web-vm.", "How do admins reach a VM with no public IP?", "Through another VM in the VNet (a jump host), or Azure Bastion / VPN."],
-    "rg2": ["Resource group · webapp-rg", "One app, one container, one delete.", "Holds both VMs, the VNet, NICs, disks, NSGs and the public IP.", "Created first in Canada Central.", "Delete it after the lab.", "How do you clean up a lab?", "Delete the resource group."],
-    "vnet2": ["VNet · web-vnet · 10.0.0.0/16", "Both tiers need private addresses in one network.", "One VNet, two subnets starting at 10.0.0.0 — no wasted range.", "Every VM inside can talk to every other by default (AllowVnetInBound).", "web-vm reached db-vm with no rules at all.", "Can VMs in different subnets of one VNet talk by default?", "Yes — until NSG rules restrict it."],
-    "sn1": ["SN1 · web-subnet · 10.0.0.0/24", "The public-facing tier gets its own range.", "Subnet for web servers.", "web-vm gets 10.0.0.4.", "Later: a load balancer in front, no VM public IPs.", "Why separate web and DB subnets?", "Different exposure, different rules — and a smaller blast radius."],
-    "sn2": ["SN2 · db-subnet · 10.0.1.0/24", "The database tier must be isolated.", "Subnet for database servers, with its own NSG.", "db-subnet-nsg associated at subnet level.", "Only 10.0.0.4 may SSH in.", "Where should the DB tier's NSG go?", "On the subnet, so every DB VM added later is covered."],
-    "vm1": ["vm1 · web-vm", "Hosts the web application.", "Ubuntu + Apache, 32 GB data disk, public IP, tags.", "apt update → apt install apache2 -y → allow port 80.", "Apache default page in the browser.", "Apache is running but the site doesn't load. Why?", "No NSG rule allowing TCP 80, or a lower-numbered deny."],
-    "pip2": ["Public IP — yes", "Users must reach the web tier.", "Static Standard public IP on web-vm's NIC.", "Copy it from Overview; browse http://<ip>.", "Users → port 80; admin → port 22.", "Does a public IP alone make the app reachable?", "No — the NSG must also allow the port."],
-    "nsg1": ["NSG on web-vm", "Only SSH and HTTP should be reachable.", "Rules: SSH 22 (300), Allow-HTTP 80 (301).", "Flip 301 to Deny and the page stops loading.", "Inbound rules for web-vm-nsg.", "Lower priority number — evaluated first or last?", "First. The first matching rule wins."],
-    "vm2": ["vm2 · db-vm", "Databases must not face the internet.", "Ubuntu VM in db-subnet, 10.0.1.4, no public IP.", "Reachable only from inside the VNet.", "ssh devopsuser@10.0.1.4 from web-vm.", "How do you secure a DB VM?", "No public IP, own subnet, NSG allowing only the app tier on the DB port."],
-    "nopip": ["Public IP — no", "No direct path from the internet.", "Public IP: None in the Networking tab.", "Internet traffic can't reach it at all; admin goes via web-vm.", "From your laptop, 10.0.1.4 is unreachable.", "Can a VM without a public IP reach the internet?", "Only through NAT Gateway, a firewall, or (legacy) default outbound access."],
-    "nsg2": ["NSG on db-subnet", "Even inside the VNet, only the right source should get in.", "db-subnet-nsg with rule SSH-from-web at priority 100.", "Deny → SSH hangs; Allow → password prompt.", "Add Deny VirtualNetwork at 200 so only web-vm gets through.", "Why add a deny for VirtualNetwork?", "To override the default AllowVnetInBound (65000)."]
+    "users5": ["Patients on the internet", "Demand is unpredictable — a flu season or an appointment rush can multiply traffic.", "Browsers calling the UHG booking site.", "They only ever see the load balancer's public IP on port 80.", "Monday 9 a.m. appointment rush.", "Do users ever connect to an instance directly?", "No — only to the load balancer front end; instances stay private."],
+    "lb5": ["Azure Load Balancer (Standard, public)", "Many instances need one stable entry point.", "A layer-4 load balancer with a frontend public IP, a backend pool, a health probe and rules.", "Rule: frontend TCP 80 → backend 80, only to instances passing the probe. Distribution uses a hash of source/destination IP and port — not strict round robin.", "Refreshing the page shows different instance names.", "Load balancer vs Application Gateway?", "Load Balancer is layer 4 (TCP/UDP). Application Gateway is layer 7 (HTTP: paths, host names, TLS, WAF)."],
+    "probe5": ["Health probe", "A crashed instance must stop receiving traffic.", "HTTP probe on port 80, path /.", "Instances that fail the probe are taken out of rotation until they pass again.", "Stop Apache on one instance → it disappears from the rotation.", "What happens when an instance fails the health probe?", "The load balancer stops sending new connections to it; with automatic repairs the scale set can replace it."],
+    "nat5": ["Inbound NAT rule (SSH)", "Admins sometimes need to reach a specific instance.", "Load balancer frontend ports 50000, 50001, 50002… mapped to port 22 of each instance.", "ssh -p 50000 devopsuser@<lb-ip> reaches instance 1, 50001 instance 2.", "Lab only; production uses Bastion or a jump server.", "How do you SSH into a scale-set instance without a public IP?", "Inbound NAT rules on the load balancer, Azure Bastion, or a jump host in the VNet."],
+    "vmss5": ["Virtual Machine Scale Set · uhg-web-vmss", "The site must grow and shrink without manual VM building.", "Flexible orchestration, instances from the golden image, spread across zones 1–3.", "Instance count 2 by default, autoscale between 2 and 5.", "uhg-web-vmss_abc123, uhg-web-vmss_def456…", "Flexible vs Uniform orchestration?", "Flexible (recommended for new workloads): standard VMs, mix sizes, full VM APIs. Uniform: identical instances managed only through the scale set — used for very large stateless fleets."],
+    "zones5": ["Availability zones 1 · 2 · 3", "A datacenter can fail.", "Instances are spread across zones automatically.", "Choose zones on the Basics tab; Azure balances instances across them.", "Zone 2 loses power — instances in zones 1 and 3 keep serving.", "SLA for VMs across two or more zones?", "99.99% (vs 99.95% for an availability set, 99.9% for a single VM with premium disks)."],
+    "autoscale5": ["Autoscale (Azure Monitor)", "Nobody can watch CPU graphs all night.", "A profile with min 2, max 5, default 2, and metric rules.", "CPU > 70% (avg 5 min) → +1 instance · CPU < 30% (avg 10 min) → −1 · cool-down 5 min.", "The rush pushes CPU to 85% → a third instance appears.", "Why use a different threshold and duration for scale-in?", "To avoid flapping — adding and removing instances in a loop."],
+    "gallery5": ["Golden image in Azure Compute Gallery", "Every instance must start with Apache already installed.", "A generalised image version (1.0.0) of the customised VM.", "Customise VM → waagent -deprovision+user → capture → image version.", "uhg-apache-ubuntu 1.0.0.", "Generalised vs specialised image?", "Generalised: machine-specific data and users removed, so each new VM gets its own name and admin. Specialised: an exact copy, users included."],
+    "nat-gw5": ["NAT Gateway (outbound)", "Private instances still need patches and updates.", "Outbound-only internet for the subnet through a static public IP.", "Flexible scale sets give autoscaled instances no default outbound access — add NAT Gateway (or LB outbound rules).", "apt update on a private instance.", "Can private scale-set instances reach the internet by default?", "Not reliably: Flexible instances created by autoscale need explicit outbound (NAT Gateway, LB outbound rules or public IPs)."],
+    "vnet5": ["VNet · uhg-web-vnet · 10.0.0.0/16", "Instances need private IPs in a network you control.", "The VNet with vmss-subnet 10.0.1.0/24 (NSG allows 80 and NAT SSH ports).", "Created before the scale set; the scale set's NICs land in vmss-subnet.", "Instances get 10.0.1.4, 10.0.1.5, …", "Which NSG rule must allow the load balancer's probe?", "The default AllowAzureLoadBalancerInBound — don't block the AzureLoadBalancer service tag."]
   };
   function showHot(el) {
     var key = el.getAttribute('data-hot');
@@ -1675,6 +1709,42 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); showHot(g); }
     });
   });
+
+  /* autoscale simulator */
+  var asLoad = document.getElementById('asLoad');
+  if (asLoad) {
+    var AS = { n: 2, min: 2, max: 5, t: 0, cool: 0, log: [] };
+    var asOut = document.getElementById('asOut'), asVms = document.getElementById('asVms'), asLv = document.getElementById('asLoadV');
+    function asCpu() { return Math.min(100, Math.round(+asLoad.value / AS.n)); }
+    function asRender(msg) {
+      var cpu = asCpu();
+      asLv.textContent = asLoad.value;
+      var html = '';
+      for (var i = 0; i < AS.max; i++) {
+        var on = i < AS.n;
+        html += '<div class="as-vm' + (on ? ' on' : '') + '"><b>vm' + (i + 1) + '</b><span>' + (on ? cpu + '%' : 'off') + '</span><i style="--h:' + (on ? cpu : 0) + '%"></i></div>';
+      }
+      asVms.innerHTML = html;
+      asOut.innerHTML = '<b>t = ' + AS.t + ' min</b> · instances <b>' + AS.n + '</b> (min ' + AS.min + ', max ' + AS.max + ') · average CPU <b class="' + (cpu > 70 ? 'red' : cpu < 30 ? 'blue' : 'green') + '">' + cpu + '%</b>' + (msg ? '<br>' + msg : '');
+    }
+    function asStep() {
+      AS.t += 5;
+      var cpu = asCpu(), msg;
+      if (AS.cool > 0) { AS.cool -= 5; msg = 'Cool-down: autoscale waits before acting again.'; }
+      else if (cpu > 70 && AS.n < AS.max) { AS.n++; AS.cool = 5; msg = '<b class="red">Scale-out rule fired</b> (CPU &gt; 70%) → +1 instance. A new VM boots from the golden image and joins the load balancer.'; }
+      else if (cpu > 70) { msg = 'CPU is high but the <b>maximum (' + AS.max + ')</b> is reached — raise the max or use bigger VMs.'; }
+      else if (cpu < 30 && AS.n > AS.min) { AS.n--; AS.cool = 5; msg = '<b class="blue">Scale-in rule fired</b> (CPU &lt; 30%) → −1 instance. Money saved.'; }
+      else if (cpu < 30) { msg = 'CPU is low but the <b>minimum (' + AS.min + ')</b> keeps two instances for availability.'; }
+      else { msg = 'CPU between 30% and 70% — no rule matches, nothing changes.'; }
+      asRender(msg);
+    }
+    asLoad.addEventListener('input', function () { asRender('Load changed — click “Next 5 minutes”.'); });
+    document.getElementById('asStep').addEventListener('click', asStep);
+    document.getElementById('asReset').addEventListener('click', function () { AS.n = 2; AS.t = 0; AS.cool = 0; asLoad.value = 60; asRender('Reset.'); });
+    asRender('Move the load slider (total CPU demand, in % of one VM), then step through time.');
+  }
+
+
 
   /* copy buttons */
   $$('.copy-btn').forEach(function (b) {

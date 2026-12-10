@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VEDINC · Day 04 — VNet Peering &amp; Hub-and-Spoke</title>
-<meta name="description" content="Day 04 concept notes: why separate Azure VNets cannot talk, non-overlapping address spaces, VNet peering and its settings, status and effective routes, regional/global/cross-tenant peering, cost, three-tier applications, NSGs on peered networks, non-transitive peering and hub-and-spoke.">
+<title>VEDINC · Day 07 Lab — Image Classification with ResNet-50 on an Azure CPU VM vs GPU VM</title>
+<meta name="description" content="Day 07 hands-on lab: request GPU quota, build a VNet with SSH-only NSGs, create a D8as_v5 CPU VM and an NC4as_T4_v3 GPU VM (Secure Boot off), install the NVIDIA driver 580, CUDA PyTorch, ResNet-50 and a Flask app, open both through SSH tunnels, classify 100 photos, benchmark, compare and clean up — Azure Portal and Azure CLI steps.">
 <script>document.documentElement.classList.add('js');</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -681,6 +681,24 @@ body.present .connector{height:60px}
 .mesh-svg .mn circle{fill:var(--yellow-soft);stroke:var(--ink);stroke-width:2.2}
 .mesh-svg .mn circle.hub{fill:var(--yellow)}
 .mesh-svg text{font-family:var(--hand);font-weight:700;font-size:15px;text-anchor:middle;fill:var(--ink)}
+.as-vms{display:grid;grid-template-columns:repeat(5,1fr);gap:.5rem;margin:.8rem 0 .4rem}
+.as-vm{position:relative;overflow:hidden;border:2.2px dashed var(--ink-soft);border-radius:var(--r2);padding:.35rem .4rem .5rem;text-align:center;background:var(--white);opacity:.45;min-height:84px}
+.as-vm.on{border-style:solid;border-color:var(--ink);opacity:1;box-shadow:var(--shadow)}
+.as-vm b{display:block;font-family:var(--hand);font-size:1.3rem;position:relative;z-index:1}
+.as-vm span{font-size:.95rem;position:relative;z-index:1}
+.as-vm i{position:absolute;left:0;right:0;bottom:0;height:var(--h);background:linear-gradient(0deg,rgba(214,40,40,.28),rgba(255,216,77,.35));transition:height .5s}
+@media (max-width:520px){.as-vms{grid-template-columns:repeat(3,1fr)}}
+.pt-hops{list-style:none;padding:0;margin:.6rem 0;display:grid;gap:.3rem}
+.pt-hops li{padding:.3rem .6rem;border:2px solid var(--ink);border-radius:var(--r2);background:var(--white);font-size:.98rem}
+.pt-hops li.ok{border-color:var(--green);background:rgba(34,132,77,.07)}
+.pt-hops li.bad{border-color:var(--red);background:var(--red-soft);font-weight:700}
+#pathTracer .cidr-row label{font-size:1.15rem}
+.bs-row{display:grid;grid-template-columns:11rem 1fr 7rem;gap:.6rem;align-items:center;margin:.35rem 0;font-size:1.02rem}
+.bs-track{display:block;height:26px;border:2px solid var(--ink);border-radius:var(--r2);background:var(--white);overflow:hidden}
+.bs-bar{display:block;height:100%;transition:width .4s}
+.bs-bar.cpu{background:var(--blue)}.bs-bar.gpu{background:var(--green)}
+#batchLab [aria-pressed="true"]{background:var(--yellow)!important;color:var(--ink)!important;font-weight:700}
+@media (max-width:640px){.bs-row{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -744,31 +762,34 @@ body.present .connector{height:60px}
   <symbol id="i-check" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22"/><path d="M21 33l8 8 15-17"/></symbol>
   <symbol id="i-mall" viewBox="0 0 64 64"><path d="M6 24l6-14h40l6 14z"/><path d="M6 24c0 5 9 5 9 0 0 5 9 5 9 0 0 5 8 5 8 0 0 5 9 5 9 0 0 5 8 5 8 0 0 5 9 5 9 0"/><path d="M10 28v26h44V28M26 54V38h12v16"/></symbol>
 
+  <symbol id="i-eraser" viewBox="0 0 64 64"><path d="M38 9l17 17-25 25H17L9 43z"/><path d="M27 20l17 17M17 51h38"/></symbol>
 </svg>
 
 <header class="topbar" id="top">
   <div class="topbar-inner">
     <div class="brand">
       <span class="brand-mark">VEDINC</span>
-      <span class="brand-tag">Day 04 · Azure + AWS DevSecOps | AI | AIOps | SRE</span>
+      <span class="brand-tag">Day 07 Lab · Azure + AWS DevSecOps | AI | AIOps | SRE</span>
     </div>
-    <nav aria-label="Day 4 progress">
+    <nav aria-label="Lab progress">
       <ol class="phases" id="phases">
-        <li><button class="phase" type="button" data-goto="problem">PROBLEM</button></li>
+        <li><button class="phase" type="button" data-goto="prepare">PREPARE</button></li>
         <li class="phase-arrow" aria-hidden="true">→</li>
-        <li><button class="phase" type="button" data-goto="peering">PEERING</button></li>
+        <li><button class="phase" type="button" data-goto="infra">NETWORK &amp; VMs</button></li>
         <li class="phase-arrow" aria-hidden="true">→</li>
-        <li><button class="phase" type="button" data-goto="tiers">APP TIERS</button></li>
+        <li><button class="phase" type="button" data-goto="cpu">CPU VM</button></li>
         <li class="phase-arrow" aria-hidden="true">→</li>
-        <li><button class="phase" type="button" data-goto="scale">SCALE</button></li>
+        <li><button class="phase" type="button" data-goto="gpu">GPU VM</button></li>
         <li class="phase-arrow" aria-hidden="true">→</li>
-        <li><button class="phase" type="button" data-goto="build">BUILD</button></li>
+        <li><button class="phase" type="button" data-goto="compare">COMPARE</button></li>
+        <li class="phase-arrow" aria-hidden="true">→</li>
+        <li><button class="phase" type="button" data-goto="clean">CLEAN UP</button></li>
       </ol>
     </nav>
     <div class="actions">
-      <a class="back-link" href="Azure-VMs-Pricing-Ports-and-NSG.html">← VMs &amp; NSG</a>
-      <a class="back-link" href="Lab-Guides/Lab-Connect-Frontend-and-Backend-VNets-with-VNet-Peering.html">Day 4 Lab ↗</a>
-      <button class="btn primary" type="button" id="btnJourney">▶ Play the Story</button>
+      <a class="back-link" href="06-Lab-Spoke-to-Spoke-Traffic-Through-Azure-Firewall-with-UDR.html">← Firewall Lab</a>
+      <a class="back-link" href="../07-AI-Fundamentals-CPU-vs-GPU-and-Image-Classification-on-Azure.html">Concept notes</a>
+      <button class="btn primary" type="button" id="btnJourney">▶ Play the Lab Story</button>
       <button class="btn warn" type="button" id="btnPresent" aria-pressed="false">⛶ Presentation Mode</button>
     </div>
   </div>
@@ -780,456 +801,348 @@ body.present .connector{height:60px}
 <main id="main">
 
 <section class="hero" id="hero" data-slide data-nav="Start">
-  <svg class="doodle hide-sm" style="left:-2%;top:40px;width:74px;--rot:-8deg" aria-hidden="true"><use href="#i-net" class="rough"/></svg>
-  <svg class="doodle r hide-sm" style="right:0;top:20px;width:66px;--rot:6deg;animation-delay:-2s" aria-hidden="true"><use href="#i-loop" class="rough"/></svg>
-  <svg class="doodle k hide-sm" style="left:4%;top:300px;width:64px;--rot:10deg;animation-delay:-4s" aria-hidden="true"><use href="#i-hier" class="rough"/></svg>
+  <svg class="doodle hide-sm" style="left:-2%;top:40px;width:74px;--rot:-8deg" aria-hidden="true"><use href="#i-gpu" class="rough"/></svg>
+  <svg class="doodle r hide-sm" style="right:0;top:20px;width:66px;--rot:6deg;animation-delay:-2s" aria-hidden="true"><use href="#i-brain" class="rough"/></svg>
+  <svg class="doodle k hide-sm" style="left:4%;top:300px;width:64px;--rot:10deg;animation-delay:-4s" aria-hidden="true"><use href="#i-chip" class="rough"/></svg>
   <svg class="doodle hide-sm" style="right:5%;top:280px;width:78px;--rot:-4deg;animation-delay:-1s" aria-hidden="true"><use href="#i-server" class="rough"/></svg>
 
-  <p><span class="day-badge">DAY 04</span></p>
-  <p class="sec-kicker">Stage 1 · Foundations · Azure networking, part 3</p>
-  <h1 class="d1">Two Networks, <span class="hl">One Conversation</span> — <span class="scribble red">VNet Peering</span></h1>
-  <p class="sub"><span>Separate VNets</span> <span>joined privately</span> <span>and how it scales</span></p>
-  <p class="support">UHG's front end and back end now live in <b>separate virtual networks</b>. Separate networks are islands — until you connect them. This chapter shows why they can't talk, how <b>VNet peering</b> joins them over Microsoft's private backbone, how a three-tier application uses that link, and why large organisations move to <b>hub-and-spoke</b>.</p>
-  <ul class="stats" aria-label="What this chapter covers">
-    <li><b>2</b> VNets · 10.0.0.0/16 + 10.1.0.0/16</li><li><b>1</b> peering, both directions</li><li><b>n(n−1)/2</b> the full-mesh problem</li>
+  <p><span class="day-badge">DAY 07 · LAB GUIDE</span></p>
+  <p class="sec-kicker">Hands-on · about 2 hours · the GPU VM bills every hour</p>
+  <h1 class="d1">Image Classification with <span class="hl">ResNet-50</span> on an Azure <span class="scribble red">CPU VM vs GPU VM</span></h1>
+  <p class="sub"><span>Same app, same model, same photos</span> <span>only the hardware changes</span> <span>measure the difference</span></p>
+  <p class="support">UHG's Pediatrics team wants an app that recognises what's in uploaded photos, and finance wants proof before paying for GPUs. You'll build two Ubuntu VMs — an 8-vCPU CPU VM and a <b>Tesla T4 GPU VM</b> — install the stack on each (NVIDIA driver, PyTorch, ResNet-50, a Flask web app), classify the same photos on both, run a benchmark and produce a CPU-vs-GPU comparison chart.</p>
+  <ul class="stats" aria-label="Lab facts">
+    <li><b>~2</b> hours</li><li><b>20</b> steps</li><li><b>~$0.90</b> an hour while both VMs run</li>
   </ul>
   <div class="hero-pipe reveal">
     <div class="board tape">
-      <span class="pipe-label">the story — click any WHY?</span>
-      <ol class="flow flow--h flow--hero" data-why data-flow="Frontend VNet@net &gt; Backend VNet@net &gt; !No Route@alert &gt; Address Space@dots &gt; *VNet Peering@loop &gt; Microsoft Backbone@cloud &gt; Effective Routes@sign &gt; Three Tiers@layers &gt; ^NSG@shield &gt; Non-transitive@alert &gt; *Hub and Spoke@hier &gt; Landing Zone@building"></ol>
-    </div>
-  </div>
-  <div class="hero-note reveal"><span class="sticky">Separate networks are islands.<br>Peering is the bridge — and NSGs are the guards on it. ✍</span></div>
-</section>
-
-<section id="story" data-slide data-phase="problem" data-nav="Opening Story">
-  <div class="board reveal">
-    <p class="sec-kicker">where we left off — and the new requirement</p>
-    <h2 class="sec-title">“Keep the back end in a <span class="scribble">different network</span>.”</h2>
-    <div class="diagram-row">
-      <ol class="flow" data-flow="Day 3: one VNet, two subnets@net &gt; web VM public · DB VM private@server &gt; *New rule: separate VNets per tier@hier &gt; !FE VM pings BE VM → nothing@alert &gt; ^VNet peering@loop &gt; Ping works over private IPs@check"></ol>
-      <div class="dialogue">
-        <p class="qb">Last time both VMs sat in one VNet and could talk by default. What changes now?</p>
-        <p class="ab">The security team wants the front end and the back end in <b>separate VNets</b> — different address spaces, different owners, separate rules.</p>
-        <p class="qb">So the front-end VM just calls 10.1.0.4?</p>
-        <p class="ab red">It can't. Two VNets have no route between them. The ping times out.</p>
-        <p class="ab">Azure's answer is <b>VNet peering</b> — one link, and both sides talk over private IPs.</p>
-        <p class="note">Every DevOps, cloud, infra and SRE engineer meets this weekly: “my two services can't reach each other” — and the first question is always “which network is each one in?”</p>
-      </div>
+      <span class="pipe-label">what you will do — click any WHY?</span>
+      <ol class="flow flow--h flow--hero" data-why data-flow="Quota@ticket &gt; CPU@chip &gt; *GPU@gpu &gt; NVIDIA Driver@gear &gt; PyTorch@brain &gt; CUDA@plug &gt; ResNet-50@brain &gt; SSH Tunnel@lock &gt; Inference@rocket &gt; ^Batch Size@graph &gt; !Deallocate"></ol>
     </div>
   </div>
 </section>
 
-<section id="model" data-slide data-phase="problem" data-nav="Today's Map">
-  <div class="board tape reveal">
-    <p class="sec-kicker">the central teaching model</p>
-    <h2 class="sec-title">Every concept answers a <span class="hl">question the network raises</span>.</h2>
-    <ul class="pm"><li><span class="need">Why can't two VNets talk?</span><span class="arr" aria-hidden="true">→</span><a href="#islands">No route between them</a></li><li><span class="need">What must be true before connecting?</span><span class="arr" aria-hidden="true">→</span><a href="#overlap">Non-overlapping ranges</a></li><li><span class="need">How do we connect them?</span><span class="arr" aria-hidden="true">→</span><a href="#peering">VNet peering</a></li><li><span class="need">What do the checkboxes mean?</span><span class="arr" aria-hidden="true">→</span><a href="#settings">Peering settings</a></li><li><span class="need">How do I prove it worked?</span><span class="arr" aria-hidden="true">→</span><a href="#routes">Status + routes</a></li><li><span class="need">Other region, subscription, tenant?</span><span class="arr" aria-hidden="true">→</span><a href="#scope">Global &amp; cross-tenant</a></li><li><span class="need">Does it cost anything?</span><span class="arr" aria-hidden="true">→</span><a href="#cost">Peering cost</a></li><li><span class="need">Why separate tiers at all?</span><span class="arr" aria-hidden="true">→</span><a href="#tiers">Front end · back end · DB</a></li><li><span class="need">Peering opened everything — now what?</span><span class="arr" aria-hidden="true">→</span><a href="#guard">NSGs on peered VNets</a></li><li><span class="need">Three VNets — one peering enough?</span><span class="arr" aria-hidden="true">→</span><a href="#transitive">Non-transitive</a></li><li><span class="need">Fifty VNets?</span><span class="arr" aria-hidden="true">→</span><a href="#hubspoke">Hub-and-spoke</a></li><li><span class="need">Static IP, password, quota?</span><span class="arr" aria-hidden="true">→</span><a href="#goodtoknow">Good to know</a></li></ul>
-    <p class="note center" style="margin-top:1rem">Click any answer to jump to it. Each card opens with <b>WHY → WHAT → HOW → REAL WORLD → HANDS-ON → INTERVIEW</b>.</p>
-  </div>
-</section>
+<div class="stage-divider reveal" id="partA" data-phase="prepare" data-nav="A · Prepare" data-slide><span class="sd-num">PART A</span><span class="sd-name">Prepare</span><span class="sd-sec">Quota, files, names and the picture</span></div>
 
-<div class="roadmap-head reveal" style="margin-top:2.4rem">
-  <div>
-    <p class="sec-kicker">how to read this page</p>
-    <p style="margin:.2rem 0 0;color:var(--ink-soft)">Every concept card follows the same path: <b>WHY → WHAT → HOW → REAL WORLD → HANDS-ON → INTERVIEW</b>. Click a card title to open it.</p>
-  </div>
-  <button class="btn" type="button" id="btnExpandAll" aria-pressed="false">⇕ Expand all concepts</button>
-</div>
-<div class="roadmap" id="roadmapList">
-
-<!-- PART 1 -->
-<div class="stage-divider reveal" id="part1" data-phase="problem" data-nav="Part 1 · The Problem" data-slide><span class="sd-num">PART 1</span><span class="sd-name">Separate Networks Are Islands</span><span class="sd-sec">Why the front end can't reach the back end</span></div>
-
-<article class="stage reveal " id="islands" data-slide data-phase="problem" data-nav="No Route">
-  <span class="stage-tag">PROBLEM</span>
-  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="islands-more"><span class="stage-num">01</span><svg class="stage-ic" aria-hidden="true"><use href="#i-alert" class="rough"/></svg><span class="stage-name">Two VNets Can't Talk by Default</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
-
-  <p class="lede">Think of <b>two colleges</b>, or two homes, each with its own private network. Inside one college every computer can talk; between the colleges there is no path unless someone installs a <b>router</b>. Azure VNets behave the same way.</p>
-  <div class="vs-grid">
-    <div class="vs-col"><h4 class="blue">Inside one VNet</h4><p>Every subnet can reach every other — Azure adds the route automatically and the NSG default <code>AllowVnetInBound</code> permits it. (Day 3.)</p></div>
-    <div class="vs-col"><h4 class="red">Between two VNets</h4><p>No route at all. From UHG-FE-VM01, <code>ping 10.1.0.4</code> and <code>ssh devopsuser@10.1.0.4</code> just time out.</p></div>
-  </div>
-  <div class="code"><div class="code-top"><span>on the front-end VM — before peering</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>ping -c 4 10.1.0.4
-# 4 packets transmitted, 0 received, 100% packet loss
-ssh -o ConnectTimeout=10 devopsuser@10.1.0.4
-# ssh: connect to host 10.1.0.4 port 22: Connection timed out</code></pre></div>
-  <div class="collapse" id="islands-more"><div><div class="more-grid six">
-    <div class="more why"><h4>WHY</h4><p>Isolation is the default so that one team's network can never accidentally reach another's.</p></div>
-    <div class="more what"><h4>WHAT</h4><p>A VNet's routes cover only its own address space. Traffic to other private ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) outside it hits a default route with next hop <b>None</b> — it is dropped.</p></div>
-    <div class="more how"><h4>HOW</h4><p>Check the NIC's <b>effective routes</b>: you'll see the local VNet range as <code>VirtualNetwork</code> and 10.0.0.0/8 as <code>None</code>.</p></div>
-    <div class="more real"><h4>REAL WORLD</h4><p>“The service is up but the other team can't connect” is very often two VNets without peering.</p></div>
-    <div class="more lab"><h4>HANDS-ON</h4><p>Day 4 lab, part C: ping and SSH the back end before peering and look at the effective routes.</p></div>
-    <div class="more iv"><h4>INTERVIEW</h4><p class="q">Two VMs in different VNets can't communicate. What's your first check?</p><p>Which VNet each is in and whether those VNets are peered (or otherwise connected). Then effective routes, NSG effective rules, and that the address spaces don't overlap.</p></div>
-  </div></div></div>
-</article>
-<div class="connector" aria-hidden="true"></div>
-
-<article class="stage reveal " id="overlap" data-slide data-phase="problem" data-nav="Non-overlapping Ranges">
-  <span class="stage-tag">PROBLEM</span>
-  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="overlap-more"><span class="stage-num">02</span><svg class="stage-ic" aria-hidden="true"><use href="#i-dots" class="rough"/></svg><span class="stage-name">Plan Address Spaces That Never Overlap</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
-
-  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">VNet</th><th scope="col">Address space</th><th scope="col">Subnet</th><th scope="col">First VM</th></tr></thead><tbody>
-    <tr><th scope="row">uhg-fe-vnet (front end)</th><td>10.0.0.0/16</td><td>fe-subnet · 10.0.0.0/24</td><td>10.0.0.4</td></tr>
-    <tr><th scope="row">uhg-be-vnet (back end)</th><td>10.<b class="red">1</b>.0.0/16</td><td>be-subnet · 10.1.0.0/24</td><td>10.1.0.4</td></tr>
-  </tbody></table></div>
-  <p class="sticky blue wide">Two VNets <i>may</i> use the same range if they will never connect. The moment they need peering, the ranges must not overlap — so plan unique ranges for every VNet (and on-premises network) from day one.</p>
-  <div class="collapse" id="overlap-more"><div><div class="more-grid six">
-    <div class="more why"><h4>WHY</h4><p>If both sides own 10.0.0.4, a packet to 10.0.0.4 has two possible destinations — routing breaks.</p></div>
-    <div class="more what"><h4>WHAT</h4><p>Azure refuses to peer VNets whose address spaces overlap.</p></div>
-    <div class="more how"><h4>HOW</h4><p>Keep an IP plan: one /16 per VNet (10.0.x, 10.1.x, 10.2.x…), never reused across environments that might connect.</p></div>
-    <div class="more real"><h4>REAL WORLD</h4><p>Re-addressing a live VNet because it overlaps a new partner network is one of the most painful migrations in cloud networking.</p></div>
-    <div class="more lab"><h4>HANDS-ON</h4><p>Optional: create a third VNet with 10.0.0.0/16 and try to peer it with uhg-fe-vnet — note the error.</p></div>
-    <div class="more iv"><h4>INTERVIEW</h4><p class="q">Can two VNets with the same address space exist? Can they be peered?</p><p>They can exist (in the same or different regions), but they cannot be peered while their address spaces overlap.</p></div>
-  </div></div></div>
-</article>
-<div class="connector" aria-hidden="true"></div>
-
-<!-- PART 2 -->
-<div class="stage-divider reveal" id="part2" data-phase="peering" data-nav="Part 2 · VNet Peering" data-slide><span class="sd-num">PART 2</span><span class="sd-name">VNet Peering</span><span class="sd-sec">One link, private IPs, Microsoft backbone</span></div>
-
-<article class="stage reveal " id="peering" data-slide data-phase="peering" data-nav="What Is Peering">
-  <span class="stage-tag">PEERING</span>
-  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="peering-more"><span class="stage-num">03</span><svg class="stage-ic" aria-hidden="true"><use href="#i-loop" class="rough"/></svg><span class="stage-name">What Is VNet Peering?</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
-
-  <div class="def-big">VNet peering connects two Azure virtual networks so that resources in each can communicate using <u>private IP addresses</u>, over the Microsoft backbone network.</div>
-  <ol class="flow flow--h flow--sm" data-flow="UHG-FE-VM01 · 10.0.0.4@server &gt; *peering link@loop &gt; Microsoft backbone@cloud &gt; ^UHG-BE-VM01 · 10.1.0.4@server"></ol>
-  <p class="lede">It's like making the two colleges <b>friends</b>: once the friendship exists, everyone in one can talk to everyone in the other. Years ago this meant network engineers, routers and change windows; in Azure it is a few clicks — no gateway, no VPN, no public IPs.</p>
-  <div class="collapse" id="peering-more"><div><div class="more-grid six">
-    <div class="more why"><h4>WHY</h4><p>Applications split across VNets (tiers, teams, environments, regions) still need to talk — privately and fast.</p></div>
-    <div class="more what"><h4>WHAT</h4><p>A pair of peering links, one on each VNet. Traffic stays on Microsoft's private network with low latency and high bandwidth — it never crosses the public internet.</p></div>
-    <div class="more how"><h4>HOW</h4><p>VNet → <b>Settings → Peerings → + Add</b> → choose the remote VNet → allow access → Add. The portal creates both links at once.</p></div>
-    <div class="more real"><h4>REAL WORLD</h4><p>Not only VMs: App Services with VNet integration, AKS clusters and private endpoints in one VNet reach resources in a peered VNet the same way.</p></div>
-    <div class="more lab"><h4>HANDS-ON</h4><p>Day 4 lab, part D.</p></div>
-    <div class="more iv"><h4>INTERVIEW</h4><p class="q">VNet peering vs a VPN gateway (VNet-to-VNet)?</p><p>Peering: no gateway, lowest latency, highest bandwidth, private backbone, per-GB data charge. VNet-to-VNet VPN: traffic goes through VPN gateways with IPsec encryption; bandwidth is limited by the gateway SKU and the gateways cost per hour.</p></div>
-  </div></div></div>
-</article>
-<div class="connector" aria-hidden="true"></div>
-
-<article class="stage reveal " id="settings" data-slide data-phase="peering" data-nav="Peering Settings">
-  <span class="stage-tag">PEERING</span>
-  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="settings-more"><span class="stage-num">04</span><svg class="stage-ic" aria-hidden="true"><use href="#i-gear" class="rough"/></svg><span class="stage-name">The Peering Screen, Field by Field</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
-
-  <p class="lede">Creating the peering from <b>uhg-fe-vnet</b>: the “remote” side is uhg-be-vnet. The screen has a block for the remote side and the same block for the local side — so one form configures <b>both directions</b>.</p>
-  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Field</th><th scope="col">What it means</th><th scope="col">Our choice</th></tr></thead><tbody>
-    <tr><th scope="row">Peering link name (remote / local)</th><td>The name of the link object created on each VNet</td><td><code>uhg-be-to-fe</code> / <code>uhg-fe-to-be</code></td></tr>
-    <tr><th scope="row">Peer whole VNet or specific subnets</th><td>Peering normally joins entire address spaces; subnet-level peering exists for very restricted designs</td><td>Whole virtual network</td></tr>
-    <tr><th scope="row">I know my resource ID</th><td>Paste the remote VNet's resource ID — used for other subscriptions / tenants</td><td>Off · pick subscription + VNet</td></tr>
-    <tr><th scope="row">Allow ‘remote’ to access ‘local’</th><td>The core switch: lets traffic from the other VNet in. Untick it on one side and that direction is blocked</td><td><b class="green">On, both sides</b></td></tr>
-    <tr><th scope="row">Allow ‘remote’ to receive forwarded traffic from ‘local’</th><td>Accept traffic that didn't originate in the peer VNet but was forwarded by a firewall / network virtual appliance (NVA) there</td><td>Off — only needed with an NVA or firewall in the path</td></tr>
-    <tr><th scope="row">Allow gateway or route server in ‘remote’ to forward traffic to ‘local’</th><td><b>Gateway transit</b>: let the other VNet use this VNet's VPN / ExpressRoute gateway or route server</td><td>Off (hub-and-spoke topic)</td></tr>
-    <tr><th scope="row">Enable ‘remote’ to use ‘local’'s remote gateway or route server</th><td><b>Use remote gateways</b>: the spoke side of gateway transit</td><td>Off (hub-and-spoke topic)</td></tr>
-  </tbody></table></div>
-  <p class="mini">Labels differ slightly between portal versions; the four switches are always the same: access, forwarded traffic, gateway transit, use remote gateways.</p>
-  <div class="collapse" id="settings-more"><div><div class="more-grid six">
-    <div class="more why"><h4>WHY</h4><p>Each switch opens a different kind of traffic; open only what the design needs.</p></div>
-    <div class="more what"><h4>WHAT</h4><p>Peering properties: <code>allowVirtualNetworkAccess</code>, <code>allowForwardedTraffic</code>, <code>allowGatewayTransit</code>, <code>useRemoteGateways</code> — set per link, per direction.</p></div>
-    <div class="more how"><h4>HOW</h4><p>Portal: one form, both links. Azure CLI and Terraform: create <b>two</b> peering resources, one on each VNet.</p></div>
-    <div class="more real"><h4>REAL WORLD</h4><p>In hub-and-spoke, the hub allows gateway transit and the spokes use remote gateways, so every spoke shares the hub's single VPN / ExpressRoute connection to on-premises.</p></div>
-    <div class="more lab"><h4>HANDS-ON</h4><p>Create the peering with access on in both directions; leave the other three off.</p></div>
-    <div class="more iv"><h4>INTERVIEW</h4><p class="q">What does “allow forwarded traffic” do?</p><p>It lets the VNet accept traffic that was forwarded by an appliance (e.g. a firewall/NVA) in the peered VNet rather than originating from it. Without it, that forwarded traffic is dropped.</p></div>
-  </div></div></div>
-</article>
-<div class="connector" aria-hidden="true"></div>
-
-<article class="stage reveal " id="routes" data-slide data-phase="peering" data-nav="Status & Routes">
-  <span class="stage-tag">PEERING</span>
-  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="routes-more"><span class="stage-num">05</span><svg class="stage-ic" aria-hidden="true"><use href="#i-sign" class="rough"/></svg><span class="stage-name">Prove It: Peering Status and Effective Routes</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
-
-  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Check</th><th scope="col">Healthy value</th><th scope="col">If not</th></tr></thead><tbody>
-    <tr><th scope="row">Peering status</th><td><b class="green">Connected</b></td><td><i>Initiated</i> — only one side exists (common with CLI/Terraform); <i>Disconnected</i> — the other side was deleted: delete and recreate</td></tr>
-    <tr><th scope="row">Peering sync status</th><td><b class="green">Fully synchronized</b></td><td>After changing a VNet's address space, click <b>Sync</b> on the peering</td></tr>
-    <tr><th scope="row">Effective routes on the FE NIC</th><td>10.1.0.0/16 → next hop <b>VNetPeering</b></td><td>No such route → peering missing or not connected</td></tr>
-  </tbody></table></div>
-  <div class="vs-grid">
-    <div class="vs-col"><h4 class="blue">Azure</h4><p>Routes to the peer's address space are added <b>automatically</b> as system routes. Nothing to edit.</p></div>
-    <div class="vs-col"><h4 class="red">AWS (VPC peering)</h4><p>Creating the peering is not enough — you must also add routes to the peer's CIDR in each VPC's <b>route tables</b>.</p></div>
-  </div>
-  <div class="code"><div class="code-top"><span>on the front-end VM — after peering</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>ping -c 4 10.1.0.4               # 4 received, 0% packet loss
-ssh devopsuser@10.1.0.4          # password prompt → you're on the back-end VM</code></pre></div>
-  <div class="collapse" id="routes-more"><div><div class="more-grid six">
-    <div class="more why"><h4>WHY</h4><p>“Connected” in the portal is a claim; effective routes and a real ping are the proof.</p></div>
-    <div class="more what"><h4>WHAT</h4><p>Effective routes = the routes actually applied to a NIC (system + user-defined + learned). Peering adds a <code>VNetPeering</code> route for the remote address space.</p></div>
-    <div class="more how"><h4>HOW</h4><p>VM → Networking → NIC → <b>Effective routes</b>, or <code>az network nic show-effective-route-table</code>. The VM must be running.</p></div>
-    <div class="more real"><h4>REAL WORLD</h4><p>Network Watcher's <i>Connection troubleshoot</i> and <i>IP flow verify</i> tell you whether a route or an NSG rule is blocking a flow.</p></div>
-    <div class="more lab"><h4>HANDS-ON</h4><p>Compare effective routes before and after peering in the Day 4 lab.</p></div>
-    <div class="more iv"><h4>INTERVIEW</h4><p class="q">After creating a VNet peering, do you need to add routes?</p><p>In Azure, no — system routes with next hop VNetPeering are added automatically. In AWS VPC peering you must add routes to each VPC's route tables.</p></div>
-  </div></div></div>
-</article>
-<div class="connector" aria-hidden="true"></div>
-
-<article class="stage reveal " id="scope" data-slide data-phase="peering" data-nav="Global & Cross-tenant">
-  <span class="stage-tag">PEERING</span>
-  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="scope-more"><span class="stage-num">06</span><svg class="stage-ic" aria-hidden="true"><use href="#i-pin" class="rough"/></svg><span class="stage-name">Regional, Global, Cross-Subscription, Cross-Tenant</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
-
-  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Type</th><th scope="col">Example</th><th scope="col">What's different</th></tr></thead><tbody>
-    <tr><th scope="row">Regional peering</th><td>Both VNets in Canada Central</td><td>The default case</td></tr>
-    <tr><th scope="row">Global peering</th><td>Canada Central ↔ Central India</td><td>Same screen — the remote VNet simply appears in the list. Higher data price; a few services have cross-region limits — check the peering docs for your service</td></tr>
-    <tr><th scope="row">Cross-subscription</th><td>Prod subscription ↔ shared-services subscription</td><td>Pick the other subscription in the dropdown (same tenant), or use <i>I know my resource ID</i></td></tr>
-    <tr><th scope="row">Cross-tenant</th><td>UHG ↔ a partner's Azure tenant</td><td>Use the remote resource ID; you need network permissions (e.g. Network Contributor) on <b>both</b> VNets — the other tenant's admin must grant it</td></tr>
-  </tbody></table></div>
-  <div class="collapse" id="scope-more"><div><div class="more-grid six">
-    <div class="more why"><h4>WHY</h4><p>Real organisations spread VNets across regions (DR), subscriptions (billing, isolation) and even companies (partners).</p></div>
-    <div class="more what"><h4>WHAT</h4><p>The same peering resource, with the remote VNet identified by its full resource ID.</p></div>
-    <div class="more how"><h4>HOW</h4><p>Same portal flow; for another tenant the user needs access in both tenants, and both links must be created.</p></div>
-    <div class="more real"><h4>REAL WORLD</h4><p>A DR region's VNet is globally peered with the primary so replication traffic stays private.</p></div>
-    <div class="more lab"><h4>HANDS-ON</h4><p>Optional: put the back-end VNet in another region and peer — the steps are identical.</p></div>
-    <div class="more iv"><h4>INTERVIEW</h4><p class="q">Regional vs global VNet peering?</p><p>Regional connects VNets in the same region; global connects VNets in different regions. Both use the Microsoft backbone and private IPs; global costs more per GB and has a few feature limitations.</p></div>
-  </div></div></div>
-</article>
-<div class="connector" aria-hidden="true"></div>
-
-<article class="stage reveal " id="cost" data-slide data-phase="peering" data-nav="Peering Cost">
-  <span class="stage-tag">PEERING</span>
-  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="cost-more"><span class="stage-num">07</span><svg class="stage-ic" aria-hidden="true"><use href="#i-coin" class="rough"/></svg><span class="stage-name">What Does Peering Cost?</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
-
-  <p class="lede">The peering itself is free to create. You pay for the <b>data</b> that crosses it — on <b>both</b> sides: outbound data from one VNet and inbound data into the other, per GB.</p>
-  <div class="table-wrap"><table class="sk-table vs"><thead><tr><th scope="col">Peering type</th><th scope="col">Data charge</th><th scope="col">Order of magnitude</th></tr></thead><tbody>
-    <tr><th scope="row">Same region</th><td>Inbound + outbound, per GB</td><td>about $0.01 per GB each way</td></tr>
-    <tr><th scope="row">Global (cross-region)</th><td>Inbound + outbound, per GB, by geography zone</td><td>several times higher</td></tr>
-  </tbody></table></div>
-  <p class="sticky blue wide">“Same region is free” is a common myth — it's cheap, not free. For a lab it's fractions of a cent; for a chatty production system moving terabytes, it is a line on the bill. Check the current price in the pricing calculator (Virtual Network → VNet peering).</p>
-  <div class="collapse" id="cost-more"><div><div class="more-grid six">
-    <div class="more why"><h4>WHY</h4><p>Architecture decisions (which tiers share a VNet) change the data bill.</p></div>
-    <div class="more what"><h4>WHAT</h4><p>Per-GB ingress and egress charges for VNet peering, higher for global peering.</p></div>
-    <div class="more how"><h4>HOW</h4><p>Pricing calculator → Virtual Network → add the expected GB per month for intra-region or global peering.</p></div>
-    <div class="more real"><h4>REAL WORLD</h4><p>Keeping chatty services in the same VNet (separated by subnets and NSGs) avoids peering charges entirely.</p></div>
-    <div class="more lab"><h4>HANDS-ON</h4><p>Price 100 GB/month of intra-region peering in the calculator.</p></div>
-    <div class="more iv"><h4>INTERVIEW</h4><p class="q">Is VNet peering traffic in the same region free?</p><p>No. Both inbound and outbound peered traffic are billed per GB, even within one region; global peering costs more.</p></div>
-  </div></div></div>
-</article>
-<div class="connector" aria-hidden="true"></div>
-
-<article class="stage reveal " id="change" data-slide data-phase="peering" data-nav="What You Can't Change">
-  <span class="stage-tag">PEERING</span>
-  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="change-more"><span class="stage-num">08</span><svg class="stage-ic" aria-hidden="true"><use href="#i-lock" class="rough"/></svg><span class="stage-name">What You Can (and Can't) Change Later</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
-
-  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Change</th><th scope="col">Possible?</th><th scope="col">Notes</th></tr></thead><tbody>
-    <tr><th scope="row">Rename a VNet, VM, peering…</th><td><b class="red">No</b></td><td>Almost no Azure resource can be renamed — get names right first (naming convention!)</td></tr>
-    <tr><th scope="row">Add / extend a VNet's address space</th><td><b class="green">Yes</b></td><td>Also on peered VNets; then <b>Sync</b> the peering</td></tr>
-    <tr><th scope="row">Resize a subnet's range</th><td><b class="red">Only when empty</b></td><td>A subnet with resources in it can't have its prefix changed</td></tr>
-    <tr><th scope="row">Move a VM to a different VNet</th><td><b class="red">No</b></td><td>Recreate it (e.g. from its disk) in the target VNet; within the same VNet a NIC can move subnets</td></tr>
-    <tr><th scope="row">Peering settings (access, forwarded…)</th><td><b class="green">Yes</b></td><td>Edit the peering link any time</td></tr>
-  </tbody></table></div>
-  <div class="collapse" id="change-more"><div><div class="more-grid six">
-    <div class="more why"><h4>WHY</h4><p>Knowing what's permanent tells you what to plan carefully before you click Create.</p></div>
-    <div class="more what"><h4>WHAT</h4><p>Immutable: names, a VM's VNet. Mutable with care: address spaces, subnets (when empty), peering settings.</p></div>
-    <div class="more how"><h4>HOW</h4><p>Plan names and IP ranges up front; keep them in code (Terraform) so recreating is cheap.</p></div>
-    <div class="more real"><h4>REAL WORLD</h4><p>A VM created in the wrong VNet is rebuilt in the right one, then the wrong one is deleted.</p></div>
-    <div class="more lab"><h4>HANDS-ON</h4><p>Look for a “Rename” option on your VNet — there isn't one.</p></div>
-    <div class="more iv"><h4>INTERVIEW</h4><p class="q">Can you change a VNet's address space after it's peered?</p><p>Yes — add or modify ranges on the peered VNet, then sync the peering so the remote side learns the new prefixes. Subnet prefixes can change only when the subnet is empty.</p></div>
-  </div></div></div>
-</article>
-<div class="connector" aria-hidden="true"></div>
-
-<article class="stage reveal " id="goodtoknow" data-slide data-phase="peering" data-nav="Good to Know">
-  <span class="stage-tag">PEERING</span>
-  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="goodtoknow-more"><span class="stage-num">09</span><svg class="stage-ic" aria-hidden="true"><use href="#i-book" class="rough"/></svg><span class="stage-name">Good to Know: Static IPs, Passwords, Zones, Quotas</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
-
-  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Question</th><th scope="col">Answer</th></tr></thead><tbody>
-    <tr><th scope="row">Keep a VM's private IP from changing</th><td>VM → Networking → NIC → <b>IP configurations</b> → ipconfig1 → Allocation: <b>Static</b> → Save</td></tr>
-    <tr><th scope="row">Forgot the admin password</th><td>VM → <b>Help → Reset password</b> → user <code>devopsuser</code> → new password → Update. Azure creates only this one admin user; other users are created inside the OS</td></tr>
-    <tr><th scope="row">“No infrastructure redundancy” — which zone am I in?</th><td>None you can rely on: it's a <b>non-zonal</b> VM, placed by Azure. Choose a zone explicitly when you need zone placement</td></tr>
-    <tr><th scope="row">Make a VM private at creation</th><td>Networking tab → Public IP: <b>None</b>. That one setting is the difference</td></tr>
-    <tr><th scope="row">B-series size not offered</th><td>Older B-series sizes are previous-generation; try Bsv2 or a D-series v5/v6 size. Quotas: Subscription → <b>Usage + quotas</b> → request an increase (free trials often can't)</td></tr>
-  </tbody></table></div>
-  <div class="collapse" id="goodtoknow-more"><div><div class="more-grid six">
-    <div class="more why"><h4>WHY</h4><p>These small blockers cost beginners hours; each has a one-screen fix.</p></div>
-    <div class="more what"><h4>WHAT</h4><p>NIC IP allocation, the VMAccess-based password reset, zonal vs non-zonal placement, regional vCPU quotas.</p></div>
-    <div class="more how"><h4>HOW</h4><p>Follow the paths in the table; for quotas pick the region and VM family first.</p></div>
-    <div class="more real"><h4>REAL WORLD</h4><p>Back-end servers that other systems call by IP get static private IPs — or, better, a private DNS name.</p></div>
-    <div class="more lab"><h4>HANDS-ON</h4><p>Make UHG-BE-VM01's private IP static in the Day 4 lab.</p></div>
-    <div class="more iv"><h4>INTERVIEW</h4><p class="q">How do you keep a VM's private IP fixed?</p><p>Set the NIC's IP configuration allocation to Static (an address from the subnet), so it survives deallocation and restarts.</p></div>
-  </div></div></div>
-</article>
-<div class="connector" aria-hidden="true"></div>
-
-<!-- PART 3 -->
-<div class="stage-divider reveal" id="part3" data-phase="tiers" data-nav="Part 3 · App Tiers" data-slide><span class="sd-num">PART 3</span><span class="sd-name">Why Tiers Live Apart</span><span class="sd-sec">Front end, back end, database — and who may talk to whom</span></div>
-
-<article class="stage reveal " id="tiers" data-slide data-phase="tiers" data-nav="Three Tiers">
-  <span class="stage-tag">TIERS</span>
-  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="tiers-more"><span class="stage-num">10</span><svg class="stage-ic" aria-hidden="true"><use href="#i-layers" class="rough"/></svg><span class="stage-name">Front End, Back End, Database — the Calculator Story</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
-
-  <p class="lede">A tiny calculator app shows why the three tiers exist and where each belongs.</p>
-  <ol class="flow flow--h flow--sm" data-flow="User types a = 3, b = 4@user &gt; *Front end shows the form@laptop &gt; Back end computes 3 + 4@brain &gt; ^Database records who asked, when@db &gt; Front end shows 7@check"></ol>
-  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Tier</th><th scope="col">Job</th><th scope="col">Who can reach it</th><th scope="col">UHG placement</th></tr></thead><tbody>
-    <tr><th scope="row">Front end</th><td>Takes input, shows output — “has no brain”</td><td>Users (internet)</td><td>uhg-fe-vnet · public entry point</td></tr>
-    <tr><th scope="row">Back end</th><td>Calculations and business logic</td><td>Only the front end, on a private IP/DNS name and port</td><td>uhg-be-vnet · no public IP</td></tr>
-    <tr><th scope="row">Database</th><td>Records every request (“Bharath asked 3 + 4 at 9:07”)</td><td>Only the back end</td><td>its own subnet or VNet · no public IP</td></tr>
-  </tbody></table></div>
-  <div class="collapse" id="tiers-more"><div><div class="more-grid six">
-    <div class="more why"><h4>WHY</h4><p>Each tier has a different exposure. Only the front end needs the internet; exposing the others just adds attack surface.</p></div>
-    <div class="more what"><h4>WHAT</h4><p>A three-tier architecture: presentation, application (logic) and data tiers.</p></div>
-    <div class="more how"><h4>HOW</h4><p>The front-end code calls the back end at e.g. <code>http://10.1.0.4:8080</code> (or a private DNS name); the back end connects to the database on its port.</p></div>
-    <div class="more real"><h4>REAL WORLD</h4><p>Often all tiers sit in one VNet with separate subnets; separate VNets are used when teams, subscriptions or compliance boundaries differ — then peering connects them.</p></div>
-    <div class="more lab"><h4>HANDS-ON</h4><p>Draw your app's three tiers and mark which talks to which, on which port.</p></div>
-    <div class="more iv"><h4>INTERVIEW</h4><p class="q">Explain a three-tier architecture and how you'd network it in Azure.</p><p>Front end (public, behind a load balancer/gateway), back end (private), database (private, ideally PaaS with a private endpoint). Separate subnets or VNets per tier, peering where VNets differ, and NSGs allowing only front→back→data on the needed ports.</p></div>
-  </div></div></div>
-</article>
-<div class="connector" aria-hidden="true"></div>
-
-<article class="stage reveal " id="guard" data-slide data-phase="tiers" data-nav="NSGs on Peered VNets">
-  <span class="stage-tag">TIERS</span>
-  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="guard-more"><span class="stage-num">11</span><svg class="stage-ic" aria-hidden="true"><use href="#i-shield" class="rough"/></svg><span class="stage-name">Peering Opens Everything — NSGs Narrow It</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
-
-  <p class="lede">After peering, <b>every subnet</b> of one VNet can reach <b>every subnet</b> of the other, on any port — because the NSG service tag <code>VirtualNetwork</code> includes the peered address space, so the default <code>AllowVnetInBound</code> lets it all in.</p>
-  <div class="vs-grid">
-    <div class="vs-col"><h4 class="red">Too open</h4><p>A dev subnet in the front-end VNet can reach the production back end — just because the VNets are peered.</p></div>
-    <div class="vs-col"><h4 class="green">Least privilege</h4><p>On the back-end subnet NSG: allow only the front-end subnet (or VM) on the app port; deny the rest of <code>VirtualNetwork</code>.</p></div>
-  </div>
-  <p class="sticky warn wide">Peering is the bridge. NSGs are the guards on it. Next chapter: NSGs at subnet and VM level on peered networks.</p>
-  <div class="collapse" id="guard-more"><div><div class="more-grid six">
-    <div class="more why"><h4>WHY</h4><p>Connectivity and permission are different things; peering gives connectivity only.</p></div>
-    <div class="more what"><h4>WHAT</h4><p>The same NSG rules as Day 3, now with sources from the peered VNet's range.</p></div>
-    <div class="more how"><h4>HOW</h4><p>Allow source 10.0.0.0/24 → destination port 8080 at priority 100; deny source VirtualNetwork at 200.</p></div>
-    <div class="more real"><h4>REAL WORLD</h4><p>To keep one direction closed you can untick access on one peering link — but fine-grained control is normally done with NSGs.</p></div>
-    <div class="more lab"><h4>HANDS-ON</h4><p>Optional extension in the Day 4 lab.</p></div>
-    <div class="more iv"><h4>INTERVIEW</h4><p class="q">Does the VirtualNetwork service tag include peered VNets?</p><p>Yes — it covers the VNet's address space plus connected spaces such as peered VNets and on-premises ranges, which is why AllowVnetInBound permits peered traffic.</p></div>
-  </div></div></div>
-</article>
-<div class="connector" aria-hidden="true"></div>
-
-<!-- PART 4 -->
-<div class="stage-divider reveal" id="part4" data-phase="scale" data-nav="Part 4 · At Scale" data-slide><span class="sd-num">PART 4</span><span class="sd-name">When One Peering Isn't Enough</span><span class="sd-sec">Non-transitive peering, full mesh and hub-and-spoke</span></div>
-
-<article class="stage reveal " id="transitive" data-slide data-phase="scale" data-nav="Non-transitive">
-  <span class="stage-tag">SCALE</span>
-  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="transitive-more"><span class="stage-num">12</span><svg class="stage-ic" aria-hidden="true"><use href="#i-alert" class="rough"/></svg><span class="stage-name">Peering Is One-to-One and Not Transitive</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
-
-  <p class="lede">Add a database VNet <b>C</b> and peer it with the back end <b>B</b>. The front end <b>A</b> is already peered with B. Can A reach C? <b class="red">No.</b> A friend of a friend is not your friend: every pair that must talk needs its own peering.</p>
-  <div class="cidr-calc" id="meshCalc">
-    <h4>Try it — how many peerings?</h4>
-    <div class="cidr-row"><label>Workload VNets: <input id="meshN" type="range" min="2" max="10" value="4" style="width:12rem"> <b id="meshNv">4</b></label></div>
-    <div class="mesh-grid"><div><p class="col-title">Full mesh</p><div id="meshSvg"></div></div><div><p class="col-title">Hub-and-spoke</p><div id="hubSvg"></div></div></div>
-    <output class="cidr-out" id="meshOut"></output>
-  </div>
-  <div class="collapse" id="transitive-more"><div><div class="more-grid six">
-    <div class="more why"><h4>WHY</h4><p>Non-transitivity keeps each connection explicit and secure — but it multiplies connections.</p></div>
-    <div class="more what"><h4>WHAT</h4><p>A full mesh of n VNets needs n(n−1)/2 peerings: 3 → 3, 4 → 6, 10 → 45.</p></div>
-    <div class="more how"><h4>HOW</h4><p>Either peer every pair that must talk, or route through a hub (next card).</p></div>
-    <div class="more real"><h4>REAL WORLD</h4><p>Large enterprises with dozens of VNets can't manage a mesh by hand — hence hub-and-spoke, Azure Virtual Network Manager or Virtual WAN.</p></div>
-    <div class="more lab"><h4>HANDS-ON</h4><p>Optional challenge in the Day 4 lab: add a third VNet and prove A can't reach C.</p></div>
-    <div class="more iv"><h4>INTERVIEW</h4><p class="q">A is peered with B, B with C. Can A talk to C?</p><p>No — peering is non-transitive. Peer A and C directly, or send the traffic through a hub with a firewall/NVA (with forwarded traffic allowed and user-defined routes).</p></div>
-  </div></div></div>
-</article>
-<div class="connector" aria-hidden="true"></div>
-
-<article class="stage reveal " id="hubspoke" data-slide data-phase="scale" data-nav="Hub-and-Spoke">
-  <span class="stage-tag">SCALE</span>
-  <h3 class="stage-title"><button class="stage-head" type="button" aria-expanded="false" aria-controls="hubspoke-more"><span class="stage-num">13</span><svg class="stage-ic" aria-hidden="true"><use href="#i-hier" class="rough"/></svg><span class="stage-name">Hub-and-Spoke — the Landing Zone Preview</span><span class="stage-plus"><span class="t">why · what · how · interview </span><span class="chev">▾</span></span></button></h3>
-
+<section class="board wide reveal" id="before" data-slide data-phase="prepare" data-nav="Before You Start">
+  <p class="sec-kicker">before you start</p>
+  <h2 class="sec-title">What you need</h2>
   <div class="diagram-row">
-<svg class="drawing" viewBox="0 0 520 380" role="img" aria-label="Hub VNet in the centre peered with four spoke VNets">
-  <g class="sk rough">
-    <path d="M260 190 L 110 80"/><path d="M260 190 L 410 80"/><path d="M260 190 L 110 300"/><path d="M260 190 L 410 300"/>
-    <rect class="fy" x="175" y="140" width="170" height="100" rx="16"/>
-    <rect class="fb" x="40" y="40" width="140" height="70" rx="12"/><rect class="fb" x="340" y="40" width="140" height="70" rx="12"/>
-    <rect class="fb" x="40" y="270" width="140" height="70" rx="12"/><rect class="fw" x="340" y="270" width="140" height="70" rx="12"/>
-  </g>
-  <text x="260" y="178">HUB VNet</text><text x="260" y="202" class="s" style="font-size:14px">firewall · VPN/ER gateway</text><text x="260" y="222" class="s" style="font-size:14px">Bastion · DNS</text>
-  <text x="110" y="72" style="font-size:18px">Spoke: Frontend</text><text x="110" y="94" class="s" style="font-size:13px">10.1.0.0/16</text>
-  <text x="410" y="72" style="font-size:18px">Spoke: Backend</text><text x="410" y="94" class="s" style="font-size:13px">10.2.0.0/16</text>
-  <text x="110" y="302" style="font-size:18px">Spoke: Data</text><text x="110" y="324" class="s" style="font-size:13px">10.3.0.0/16</text>
-  <text x="410" y="302" style="font-size:18px">Spoke: Dev</text><text x="410" y="324" class="s" style="font-size:13px">10.4.0.0/16</text>
-  <text x="168" y="140" class="s" style="font-size:12px">peering</text>
-</svg>
-    <div>
-      <p class="lede">Put a <b>hub VNet</b> in the middle for shared services. Each workload VNet (<b>spoke</b>) peers only with the hub. A new spoke = <b>one</b> new peering.</p>
-      <ul class="check" style="font-size:1.2rem"><li>Hub: Azure Firewall / NVA, VPN or ExpressRoute gateway, Bastion, DNS</li><li>Spokes: one per app, team or environment</li><li>Central security and inspection</li></ul>
-      <p class="sticky warn" style="display:block;font-size:1.25rem">Spokes do <b>not</b> reach each other automatically — peering isn't transitive. Spoke-to-spoke traffic is routed through the hub firewall (user-defined routes + allow forwarded traffic), or connected with Azure Virtual Network Manager / Virtual WAN.</p>
+    <ul class="check">
+      <li>A <b>pay-as-you-go</b> Azure subscription — free-trial subscriptions can't get GPU quota</li>
+      <li><b>GPU quota</b>: at least 4 vCPUs of <i>Standard NCASv3_T4 Family</i> in East US (step 1 — request it a day early)</li>
+      <li>Azure CLI (<code>az version</code>) and <b>Bash</b>: Git Bash on Windows, Terminal on macOS/Linux, or Azure Cloud Shell. Every CLI block in this lab is Bash.</li>
+      <li>The course folder <code>azure-ai-image-classification</code> with <code>cpu-vm/</code>, <code>gpu-vm/</code> and <code>dataset/</code> (100 ImageNet sample photos, educational use only)</li>
+      <li>Optional on Windows: <b>WinSCP</b> for drag-and-drop file copy</li>
+      <li>Read first: <a href="../07-AI-Fundamentals-CPU-vs-GPU-and-Image-Classification-on-Azure.html#stack">the AI VM stack</a>, <a href="../07-AI-Fundamentals-CPU-vs-GPU-and-Image-Classification-on-Azure.html#driver">driver &amp; Secure Boot</a>, <a href="../07-AI-Fundamentals-CPU-vs-GPU-and-Image-Classification-on-Azure.html#cost">stop the bill</a></li>
+    </ul>
+    <div class="sticky warn" style="display:block">COST SAFETY
+      <ul class="check" style="font-size:1.2rem">
+        <li>GPU VM NC4as_T4_v3 ≈ $0.53 / hour</li>
+        <li>CPU VM D8as_v5 ≈ $0.34 / hour</li>
+        <li>Left running for a month: ~$650 — deallocate between practice days, delete the RG at the end (steps 19–20)</li>
+      </ul>
+      <p class="mini">Approximate — re-check in the pricing calculator.</p>
     </div>
   </div>
-  <div class="collapse" id="hubspoke-more"><div><div class="more-grid six">
-    <div class="more why"><h4>WHY</h4><p>A full mesh doesn't scale and spreads security controls everywhere; a hub centralises them.</p></div>
-    <div class="more what"><h4>WHAT</h4><p>A topology: one hub VNet peered to many spoke VNets, with gateway transit so spokes share the hub's on-premises connection.</p></div>
-    <div class="more how"><h4>HOW</h4><p>Hub peering: allow gateway transit. Spoke peering: use remote gateways, allow forwarded traffic. Route tables in spokes send traffic to the hub firewall.</p></div>
-    <div class="more real"><h4>REAL WORLD</h4><p>This is the network core of an Azure <b>landing zone</b> — coming in a later chapter. <b>Azure Virtual WAN</b> is Microsoft's managed version of the same idea.</p></div>
-    <div class="more lab"><h4>HANDS-ON</h4><p>Use the calculator above: compare 10 VNets as a mesh (45) vs hub-and-spoke (10).</p></div>
-    <div class="more iv"><h4>INTERVIEW</h4><p class="q">What is hub-and-spoke, and can spokes talk to each other?</p><p>A hub VNet with shared services peered to workload spokes. Spokes can't reach each other through the hub by peering alone; you route spoke-to-spoke traffic via a firewall/NVA in the hub (UDRs + forwarded traffic), use AVNM connectivity, or Virtual WAN.</p></div>
-  </div></div></div>
-</article>
+  <p class="col-title">Names and values — use them exactly (region East US)</p>
+  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Item</th><th scope="col">Value</th><th scope="col">Why this value</th></tr></thead><tbody>
+    <tr><th scope="row">Resource group</th><td><code>rg-ai-cpu-gpu-lab</code> · eastus</td><td>One group = one delete at the end; East US has T4 capacity</td></tr>
+    <tr><th scope="row">VNet</th><td><code>vnet-ai-lab</code> · 10.50.0.0/16</td><td>Doesn't overlap earlier labs' 10.0–10.2 ranges</td></tr>
+    <tr><th scope="row">Subnets</th><td><code>snet-cpu</code> 10.50.1.0/24 · <code>snet-gpu</code> 10.50.2.0/24</td><td>Each VM gets its own subnet NSG</td></tr>
+    <tr><th scope="row">NSGs</th><td><code>nsg-cpu</code>, <code>nsg-gpu</code>: TCP 22 from your IP /32 only</td><td>The web app is reached through an SSH tunnel — no port 5000 on the internet</td></tr>
+    <tr><th scope="row">CPU VM</th><td><code>vm-ai-cpu</code> · Standard_D8as_v5 · 64 GiB disk</td><td>A strong CPU (8 vCPU) so the comparison is fair</td></tr>
+    <tr><th scope="row">GPU VM</th><td><code>vm-ai-gpu</code> · Standard_NC4as_T4_v3 · 128 GiB disk · Secure Boot <b>off</b></td><td>Cheapest Azure GPU size; Secure Boot would block the NVIDIA driver</td></tr>
+    <tr><th scope="row">OS · user · login</th><td>Ubuntu 22.04 · <code>azureuser</code> · SSH key <code>~/.ssh/azure-ai-lab</code></td><td>Keys, not passwords, on internet-facing VMs</td></tr>
+  </tbody></table></div>
+</section>
 <div class="connector" aria-hidden="true"></div>
 
-<!-- PART 5 -->
-<div class="stage-divider reveal" id="part5" data-phase="build" data-nav="Part 5 · Build" data-slide><span class="sd-num">PART 5</span><span class="sd-name">Build It Yourself</span><span class="sd-sec">The Day 4 architecture and its lab guide</span></div>
-
-<section class="board wide reveal" id="arch4" data-slide data-phase="build" data-nav="★ Architecture">
-  <p class="sec-kicker">Day 4 architecture</p>
-  <h2 class="sec-title">Frontend VNet + Backend VNet, <span class="scribble">peered</span></h2>
+<section class="board wide reveal" id="arch7" data-slide data-phase="prepare" data-nav="★ What You'll Build">
+  <p class="sec-kicker">the target architecture</p>
+  <h2 class="sec-title">What you'll build — <span class="scribble">two stacks, one experiment</span></h2>
   <p class="lede">Click (or Tab + Enter) any component to see <b>Why? What? How? Example? Interview?</b></p>
   <div class="arch-grid">
     <div class="arch-scroll">
-<svg class="drawing arch" viewBox="0 0 1000 640" role="group" aria-label="Day 4 architecture: a frontend VNet and a backend VNet joined by VNet peering. Each component is a button that shows its details.">
-  <g class="hot" data-hot="user4"><use href="#i-laptop" x="22" y="200" width="88" height="88"/><text x="66" y="308">User / admin</text><text x="66" y="330" class="s" style="font-size:14px">ssh · http</text></g>
-  <g class="hot" data-hot="rg4"><g class="sk"><rect x="150" y="24" width="835" height="596" rx="24" style="fill:rgba(255,216,77,.08)"/></g><text x="176" y="58" class="l">Resource group · UHG-RG · Canada Central</text></g>
-  <g class="hot" data-hot="fevnet"><g class="sk"><rect class="dash" x="180" y="80" width="350" height="420" rx="20" style="fill:rgba(29,78,216,.035)"/></g><text x="200" y="110" class="b l" style="font-size:18px">uhg-fe-vnet · 10.0.0.0/16</text><text x="200" y="132" class="s l" style="font-size:14px">Frontend</text></g>
-  <g class="hot" data-hot="bevnet"><g class="sk"><rect class="dash" x="610" y="80" width="350" height="420" rx="20" style="fill:rgba(29,78,216,.035)"/></g><text x="630" y="110" class="b l" style="font-size:18px">uhg-be-vnet · 10.1.0.0/16</text><text x="630" y="132" class="s l" style="font-size:14px">Backend</text></g>
-  <g class="hot" data-hot="fesub"><g class="sk"><rect class="fw" x="205" y="150" width="300" height="325" rx="14"/></g><text x="222" y="176" class="s l" style="font-size:14px">fe-subnet · 10.0.0.0/24</text></g>
-  <g class="hot" data-hot="besub"><g class="sk"><rect class="fw" x="635" y="150" width="300" height="325" rx="14"/></g><text x="652" y="176" class="s l" style="font-size:14px">be-subnet · 10.1.0.0/24</text></g>
-  <g class="hot" data-hot="fevm"><g class="sk"><rect class="fb" x="240" y="210" width="230" height="100" rx="14"/></g><use href="#i-server" x="252" y="224" width="48" height="48"/><text x="385" y="250" style="font-size:19px">UHG-FE-VM01</text><text x="385" y="276" class="s" style="font-size:14px">10.0.0.4</text></g>
-  <g class="hot" data-hot="pip4"><g class="sk"><rect class="fy" x="240" y="340" width="230" height="46" rx="10"/></g><text x="355" y="369" style="font-size:16px">Public IP — yes (e.g. 20.x.x.x)</text></g>
-  <g class="hot" data-hot="bevm"><g class="sk"><rect class="fr" x="670" y="210" width="230" height="100" rx="14"/></g><use href="#i-server" x="682" y="224" width="48" height="48"/><text x="815" y="250" style="font-size:19px">UHG-BE-VM01</text><text x="815" y="276" class="s" style="font-size:14px">10.1.0.4</text></g>
-  <g class="hot" data-hot="nopip4"><g class="sk"><rect class="fw" x="670" y="340" width="230" height="46" rx="10"/></g><text x="785" y="369" style="font-size:16px">Public IP — none</text></g>
-  <g class="hot" data-hot="peer"><g class="sk"><rect class="fy" x="520" y="232" width="100" height="56" rx="12"/></g><text x="570" y="256" style="font-size:16px">VNet</text><text x="570" y="276" style="font-size:16px">peering</text></g>
-  <g class="hot" data-hot="backbone"><g class="sk"><rect class="fb" x="300" y="530" width="560" height="62" rx="14"/></g><use href="#i-cloud" x="316" y="536" width="52" height="50"/><text x="600" y="568" class="b">Microsoft backbone network</text></g>
-  <g class="sk rough">
-    <path d="M112 240 C 170 250, 190 360, 236 362" marker-end="url(#ah)"/>
-    <path d="M472 260 L 516 260" marker-end="url(#ahb)" style="stroke:#1d4ed8"/><path d="M624 260 L 666 260" marker-end="url(#ahb)" style="stroke:#1d4ed8"/>
-    <path d="M570 290 L 570 526" stroke-dasharray="6 6" style="stroke:#1d4ed8"/>
-  </g>
-  <text x="570" y="210" class="s" style="font-size:13px">private IPs only</text>
+<svg class="drawing arch" viewBox="0 0 1000 700" role="group" aria-label="Day 7 architecture: your laptop reaches two Ubuntu VMs in one resource group over SSH tunnels. The CPU VM runs Flask, ResNet-50 and CPU PyTorch on 8 vCPUs; the GPU VM runs the same app with CUDA PyTorch, the NVIDIA driver and a Tesla T4. Each component is a button that shows its details.">
+  <g class="hot" data-hot="laptop7"><use href="#i-laptop" x="40" y="225" width="90" height="90"/><text x="85" y="340">Your laptop</text><text x="85" y="360" class="s" style="font-size:12px">ssh · scp / WinSCP</text><text x="85" y="377" class="s" style="font-size:12px">browser → localhost</text></g>
+  <g class="hot" data-hot="rg7"><g class="sk"><rect class="dash" x="200" y="30" width="785" height="610" rx="22"/></g><text x="216" y="53" class="b l" style="font-size:17px">rg-ai-cpu-gpu-lab · East US</text></g>
+  <g class="hot" data-hot="vnet7"><g class="sk"><rect class="dash" x="220" y="62" width="745" height="560" rx="18" style="fill:rgba(29,78,216,.035)"/></g><text x="238" y="86" class="b l" style="font-size:15px">vnet-ai-lab · 10.50.0.0/16</text>
+    <g class="sk"><rect class="dash" x="240" y="96" width="340" height="510" rx="14"/><rect class="dash" x="610" y="96" width="340" height="510" rx="14"/></g>
+    <text x="256" y="124" class="l" style="font-size:14px">snet-cpu · 10.50.1.0/24</text><text x="626" y="124" class="l" style="font-size:14px">snet-gpu · 10.50.2.0/24</text></g>
+  <g class="hot" data-hot="nsg7"><g class="sk"><rect class="fr" x="445" y="104" width="125" height="36" rx="8"/><rect class="fr" x="815" y="104" width="125" height="36" rx="8"/></g><text x="507" y="119" style="font-size:12px">nsg-cpu</text><text x="507" y="134" class="s" style="font-size:11px">22 ← my IP /32</text><text x="877" y="119" style="font-size:12px">nsg-gpu</text><text x="877" y="134" class="s" style="font-size:11px">22 ← my IP /32</text></g>
+  <g class="hot" data-hot="cpuvm7"><g class="sk"><rect class="fb" x="260" y="150" width="300" height="52" rx="10"/></g><use href="#i-server" x="268" y="157" width="36" height="36"/><text x="430" y="172" style="font-size:16px">vm-ai-cpu</text><text x="430" y="192" class="s" style="font-size:12px">Standard_D8as_v5 · ~$0.34/h</text></g>
+  <g class="hot" data-hot="gpuvm7"><g class="sk"><rect class="fy" x="630" y="150" width="300" height="52" rx="10"/></g><use href="#i-gpu" x="638" y="157" width="36" height="36"/><text x="800" y="172" style="font-size:16px">vm-ai-gpu</text><text x="800" y="192" class="s" style="font-size:12px">Standard_NC4as_T4_v3 · ~$0.53/h</text></g>
+  <g class="hot" data-hot="flask7"><g class="sk"><rect class="fw" x="260" y="214" width="300" height="48" rx="10"/><rect class="fw" x="630" y="214" width="300" height="48" rx="10"/></g><text x="410" y="234" style="font-size:15px">Flask web app · :5000</text><text x="410" y="253" class="s" style="font-size:12px">blue banner · CPU mode</text><text x="780" y="234" style="font-size:15px">Flask web app · :5000</text><text x="780" y="253" class="s" style="font-size:12px">green banner · GPU mode</text></g>
+  <g class="hot" data-hot="model7"><g class="sk"><rect class="fw" x="260" y="270" width="300" height="48" rx="10"/><rect class="fw" x="630" y="270" width="300" height="48" rx="10"/></g><text x="410" y="290" style="font-size:15px">ResNet-50 · the brain</text><text x="410" y="309" class="s" style="font-size:12px">same weights (SHA-256)</text><text x="780" y="290" style="font-size:15px">ResNet-50 · the brain</text><text x="780" y="309" class="s" style="font-size:12px">same weights (SHA-256)</text></g>
+  <g class="hot" data-hot="torchcpu7"><g class="sk"><rect class="fb" x="260" y="326" width="300" height="48" rx="10"/></g><text x="410" y="346" style="font-size:15px">PyTorch 2.5.1+cpu</text><text x="410" y="365" class="s" style="font-size:12px">makes the brain think — on the CPU</text></g>
+  <g class="hot" data-hot="torchgpu7"><g class="sk"><rect class="fy" x="630" y="326" width="300" height="48" rx="10"/></g><text x="780" y="346" style="font-size:15px">PyTorch 2.5.1+cu121 · CUDA</text><text x="780" y="365" class="s" style="font-size:12px">builds and sends work to the GPU</text></g>
+  <g class="sk"><rect class="dash" x="260" y="382" width="300" height="48" rx="10"/></g><text x="410" y="411" class="s" style="font-size:13px">no GPU → no driver needed</text>
+  <g class="hot" data-hot="driver7"><g class="sk"><rect class="fr" x="630" y="382" width="300" height="48" rx="10"/></g><text x="780" y="402" style="font-size:15px">NVIDIA driver · branch 580</text><text x="780" y="421" class="s" style="font-size:12px">lets Linux talk to the GPU · nvidia-smi</text></g>
+  <g class="hot" data-hot="ubuntu7"><g class="sk"><rect class="fw" x="260" y="438" width="300" height="48" rx="10"/><rect class="fw" x="630" y="438" width="300" height="48" rx="10"/></g><text x="410" y="467" style="font-size:15px">Ubuntu 22.04 LTS</text><text x="780" y="467" style="font-size:15px">Ubuntu 22.04 · Secure Boot OFF</text></g>
+  <g class="hot" data-hot="cpuhw7"><g class="sk"><rect class="fb" x="260" y="494" width="300" height="96" rx="10"/></g><use href="#i-chip" x="272" y="512" width="50" height="50"/><text x="440" y="530" style="font-size:16px">8 vCPU · AMD EPYC</text><text x="440" y="552" class="s" style="font-size:13px">32 GB RAM · no GPU</text><text x="440" y="574" class="s" style="font-size:12px">a few clever cores</text></g>
+  <g class="hot" data-hot="t47"><g class="sk"><rect class="fy" x="630" y="494" width="300" height="96" rx="10"/></g><use href="#i-gpu" x="642" y="512" width="50" height="50"/><text x="810" y="530" class="r" style="font-size:16px">NVIDIA Tesla T4 · 16 GB</text><text x="810" y="552" class="s" style="font-size:13px">2,560 simple CUDA cores</text><text x="810" y="574" class="s" style="font-size:12px">+ 4 vCPU · 28 GB RAM</text></g>
+  <g class="hot" data-hot="tunnel7"><g class="sk rough"><path d="M135 255 C 185 235, 215 195, 256 178" marker-end="url(#ahb)" style="stroke:#1d4ed8"/><path d="M85 392 L 85 668 L 780 668 L 780 610" marker-end="url(#ahb)" style="stroke:#1d4ed8"/></g><text x="85" y="200" class="b" style="font-size:13px">tunnel → :5000</text><text x="430" y="690" class="b" style="font-size:13px">SSH :22 + tunnel → localhost:5001 (GPU app)</text></g>
 </svg></div>
-    <aside class="info-panel" aria-live="polite"><p class="hint">👆 Pick a component in the diagram above.</p><p class="mini">Follow the path: laptop → front-end public IP → UHG-FE-VM01 → <b>peering</b> → UHG-BE-VM01 at 10.1.0.4.</p></aside>
+    <aside class="info-panel" aria-live="polite"><p class="hint">👆 Pick a component in the diagram above.</p><p class="mini">Read each VM from the top: <b>App → PyTorch → (CUDA → NVIDIA driver) → hardware</b>. Both VMs run the same app, the same ResNet-50 and the same 100 images; only the bottom of the stack changes.</p></aside>
   </div>
 
 </section>
 <div class="connector" aria-hidden="true"></div>
 
-<section class="stage stage--project wide reveal" id="labs" data-slide data-phase="build" data-nav="★ Lab Guide">
-  <span class="stamp proj-stamp">PRACTISE IT</span>
-  <h2 class="sec-title" style="margin-top:.4rem">Hands-on lab guide</h2>
-  <p class="lede">Build the architecture above step by step — Azure Portal and Azure CLI side by side, with a test before and after peering. About 15 minutes of clicks once you know the flow; budget 45.</p>
-  <div class="lab-links">
-    <a class="lab-link" href="Lab-Guides/Lab-Connect-Frontend-and-Backend-VNets-with-VNet-Peering.html"><span class="ll-day">DAY 04 LAB</span><b>Connect Frontend and Backend VNets with VNet Peering</b><span>Two VNets → two VMs → prove they can't talk → peer → prove they can → clean up</span><i>about 45 minutes</i></a>
-  </div>
+<div class="stage-divider reveal" id="partB" data-phase="infra" data-nav="B · Network &amp; VMs" data-slide><span class="sd-num">PART B</span><span class="sd-name">Quota, Network and the Two VMs</span><span class="sd-sec">Steps 1–5</span></div>
+
+<section class="board wide reveal" id="stepsB" data-slide data-phase="infra" data-nav="Steps 1–5">
+  <p class="sec-kicker">part B · steps 1–5</p>
+  <h2 class="sec-title">Get the <span class="scribble">hardware</span> ready</h2>
+  <p class="mini">Open Git Bash (or Cloud Shell Bash), run <code>az login</code>, and keep this window — the variables below are reused in later steps.</p>
+<div class="lab-step"><h4><span class="n">1</span>Check (and request) GPU quota</h4>
+  <p class="lede">New subscriptions usually have <b>0</b> GPU vCPUs. Without quota the GPU size is greyed out or creation fails with <i>QuotaExceeded</i>.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Search <b>Quotas</b> → Compute → filter region <b>East US</b> → search <code>NCASv3_T4</code>.</li><li>If the limit is below 4: select it → <b>New quota request</b> → new limit <b>4</b> (8 if you want NC8as_T4_v3) → Submit.</li><li>Rejected or no option? Help + support → Create a support request → Service and subscription limits (quotas) → Compute-VM (cores-vCPUs).</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>az account show --query name -o tsv
+az vm list-usage -l eastus -o table | grep -i NCASv3_T4
+az vm list-skus -l eastus --size Standard_NC4as_T4_v3 --all -o table</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> <i>Standard NCASv3_T4 Family vCPUs</i> limit ≥ 4, and the SKU list shows no <i>NotAvailableForSubscription</i> restriction.</p></div>
+<div class="lab-step"><h4><span class="n">2</span>Create the resource group, VNet and subnets</h4>
+  <p class="lede">One group for the whole experiment; one subnet per VM.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Resource groups → Create → <code>rg-ai-cpu-gpu-lab</code>, East US.</li><li>Virtual networks → Create → <code>vnet-ai-lab</code>, 10.50.0.0/16, subnets <code>snet-cpu</code> 10.50.1.0/24 and <code>snet-gpu</code> 10.50.2.0/24.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>RG=rg-ai-cpu-gpu-lab; LOCATION=eastus; VNET=vnet-ai-lab; ADMIN=azureuser
+SSH_KEY=~/.ssh/azure-ai-lab
+MY_IP=$(curl -s https://api.ipify.org); echo $MY_IP
+
+az group create -n $RG -l $LOCATION -o table
+az network vnet create -g $RG -n $VNET --address-prefixes 10.50.0.0/16 \
+  --subnet-name snet-cpu --subnet-prefixes 10.50.1.0/24 -o none
+az network vnet subnet create -g $RG --vnet-name $VNET -n snet-gpu --address-prefixes 10.50.2.0/24 -o none</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> <code>az network vnet subnet list -g $RG --vnet-name $VNET -o table</code> shows snet-cpu and snet-gpu.</p></div>
+<div class="lab-step"><h4><span class="n">3</span>Create the NSGs — SSH from your IP only</h4>
+  <p class="lede">Both VMs get public IPs for SSH. Lock port 22 to your own address and attach the NSGs at subnet level.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Network security groups → Create <code>nsg-cpu</code> (and <code>nsg-gpu</code>) in the RG.</li><li>Inbound rules → Add: Source <b>My IP address</b>, port 22, TCP, Allow, priority 100, name <code>Allow-SSH-MyIP</code>.</li><li>Each NSG → Subnets → Associate → vnet-ai-lab / snet-cpu (snet-gpu).</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>for NSG in nsg-cpu nsg-gpu; do
+  az network nsg create -g $RG -n $NSG -o none
+  az network nsg rule create -g $RG --nsg-name $NSG -n Allow-SSH-MyIP --priority 100 \
+    --direction Inbound --access Allow --protocol Tcp \
+    --source-address-prefixes $MY_IP/32 --destination-port-ranges 22 -o none
+done
+az network vnet subnet update -g $RG --vnet-name $VNET -n snet-cpu --network-security-group nsg-cpu -o none
+az network vnet subnet update -g $RG --vnet-name $VNET -n snet-gpu --network-security-group nsg-gpu -o none</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> each subnet shows its NSG; the only custom inbound rule is 22 from your IP /32.</p></div>
+<div class="lab-step"><h4><span class="n">4</span>Create an SSH key and the CPU VM</h4>
+  <p class="lede">8 vCPUs and 32 GB RAM, no GPU. <code>--nsg ""</code> stops Azure creating a second NSG on the NIC — the subnet NSG is enough.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Virtual machines → Create → RG <code>rg-ai-cpu-gpu-lab</code> · name <code>vm-ai-cpu</code> · East US · no infrastructure redundancy · Ubuntu Server 22.04 LTS.</li><li>Size: See all sizes → <b>Standard_D8as_v5</b>. (Not available? Any 8-vCPU D-series.)</li><li>SSH public key, user <code>azureuser</code>; public inbound ports: None.</li><li>Disks: OS disk 64 GiB. Networking: vnet-ai-lab / <b>snet-cpu</b>, NIC NSG <b>None</b>. Review + create.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>ssh-keygen -t rsa -b 4096 -f $SSH_KEY -N ""
+az vm create -g $RG -n vm-ai-cpu --image Ubuntu2204 --size Standard_D8as_v5 \
+  --vnet-name $VNET --subnet snet-cpu --nsg "" --public-ip-sku Standard \
+  --admin-username $ADMIN --ssh-key-values $SSH_KEY.pub --os-disk-size-gb 64 -o table
+CPU_IP=$(az vm show -d -g $RG -n vm-ai-cpu --query publicIps -o tsv); echo $CPU_IP</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> <code>ssh -i $SSH_KEY azureuser@$CPU_IP nproc</code> prints <b>8</b>.</p></div>
+<div class="lab-step"><h4><span class="n">5</span>Create the GPU VM — Secure Boot off</h4>
+  <p class="lede">Same steps, different size — plus one critical setting: <b>Secure Boot must be off</b>, or Linux will refuse to load the NVIDIA driver.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Create <code>vm-ai-gpu</code>, same RG/region/image. Size: See all sizes → search <b>NC4as</b> → <b>Standard_NC4as_T4_v3</b>.</li><li>Security type: Trusted launch → <b>uncheck “Enable secure boot”</b> (keep vTPM).</li><li>SSH key, user <code>azureuser</code>, no public inbound ports; OS disk <b>128 GiB</b>; subnet <b>snet-gpu</b>, NIC NSG None.</li><li>Already created with Secure Boot on? Stop → wait for <i>Stopped (deallocated)</i> → Configuration → uncheck → Save → Start (the public IP may change).</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>az vm create -g $RG -n vm-ai-gpu --image Ubuntu2204 --size Standard_NC4as_T4_v3 \
+  --vnet-name $VNET --subnet snet-gpu --nsg "" --public-ip-sku Standard \
+  --admin-username $ADMIN --ssh-key-values $SSH_KEY.pub --os-disk-size-gb 128 \
+  --security-type TrustedLaunch --enable-secure-boot false --enable-vtpm true -o table
+GPU_IP=$(az vm show -d -g $RG -n vm-ai-gpu --query publicIps -o tsv); echo $GPU_IP
+az vm show -g $RG -n vm-ai-gpu --query securityProfile.uefiSettings -o table</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> <code>secureBootEnabled False</code>, and <code>ssh -i $SSH_KEY azureuser@$GPU_IP "lspci | grep -i nvidia"</code> lists an NVIDIA <b>Tesla T4</b> — the card is attached but not usable yet.</p></div>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
-<section class="board wide reveal" id="interview" data-slide data-phase="build" data-nav="Interview Q&amp;A">
+<div class="stage-divider reveal" id="partC" data-phase="cpu" data-nav="C · CPU VM" data-slide><span class="sd-num">PART C</span><span class="sd-name">The CPU VM</span><span class="sd-sec">Steps 6–9: copy, install, run, open</span></div>
+
+<section class="board wide reveal" id="stepsC" data-slide data-phase="cpu" data-nav="Steps 6–9">
+  <p class="sec-kicker">part C · steps 6–9</p>
+  <h2 class="sec-title">Bring the CPU stack <span class="scribble">to life</span></h2>
+<div class="lab-step"><h4><span class="n">6</span>Copy the app and the photos to the CPU VM</h4>
+  <p class="lede">The scripts and the 100 photos are on your laptop; the VM needs them. SSH runs commands — <b>scp</b> (secure copy) or WinSCP copies files.</p>
+  <div class="lab-cols"><div><h5>WinSCP (Windows)</h5><ul><li>New Site → SFTP · host = CPU VM public IP · user <code>azureuser</code> · Advanced → SSH → Authentication → private key (WinSCP converts it to .ppk) → Login → Accept.</li><li>Right pane (server): create <code>azure-ai-image-classification/dataset</code>.</li><li>Drag <code>cpu-vm</code> into <code>azure-ai-image-classification/</code>, and <code>dataset/cpu-images</code> + <code>dataset-readme.csv</code> into <code>dataset/</code>.</li></ul></div><div><h5>Bash (inside the course folder)</h5><div class="code"><div class="code-top"><span>Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>cd azure-ai-image-classification
+ssh -i $SSH_KEY -o StrictHostKeyChecking=accept-new azureuser@$CPU_IP "mkdir -p ~/azure-ai-image-classification/dataset"
+scp -i $SSH_KEY -r cpu-vm azureuser@$CPU_IP:~/azure-ai-image-classification/
+scp -i $SSH_KEY -r dataset/cpu-images dataset/dataset-readme.csv azureuser@$CPU_IP:~/azure-ai-image-classification/dataset/</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> on the VM, <code>ls ~/azure-ai-image-classification</code> shows <code>cpu-vm</code> and <code>dataset</code>; <code>ls ~/azure-ai-image-classification/dataset/cpu-images | wc -l</code> prints 100.</p></div>
+<div class="lab-step"><h4><span class="n">7</span>Install Python, CPU PyTorch and the app</h4>
+  <p class="lede">One script installs everything: system packages, a Python virtual environment, PyTorch (CPU build), Flask, the ResNet-50 weights — then verifies them. Scripts must be made executable first.</p>
+  <div class="code"><div class="code-top"><span>on the CPU VM — ssh -i ~/.ssh/azure-ai-lab azureuser@$CPU_IP</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>cd ~/azure-ai-image-classification/cpu-vm
+chmod +x *.sh          # make the .sh files executable (they turn green in ls)
+./install.sh           # 2–5 minutes</code></pre></div>
+  <p class="expect"><b>Checkpoint:</b> the last lines show <code>PyTorch 2.5.1+cpu</code>, configured device <b>cpu</b>, CPU threads 8, “Matrix multiply on the CPU succeeded” and <b>READY</b>.</p></div>
+<div class="lab-step"><h4><span class="n">8</span>Start the app inside tmux</h4>
+  <p class="lede">If you start the app in a normal SSH window, it dies when the window closes. <b>tmux</b> keeps it running.</p>
+  <div class="code"><div class="code-top"><span>on the CPU VM</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>tmux new -s app
+./run.sh               # "Loading resnet50 on device cpu … model loaded in 0.3 s" · listening on :5000
+# detach and leave it running: press Ctrl+B, then D      ·   come back later: tmux attach -t app</code></pre></div>
+  <p class="expect"><b>Checkpoint:</b> gunicorn reports it is listening on <code>0.0.0.0:5000</code>.</p></div>
+<div class="lab-step"><h4><span class="n">9</span>Open the CPU app through an SSH tunnel and classify one photo</h4>
+  <p class="lede">The NSG only allows port 22. The tunnel carries your browser's traffic for port 5000 inside SSH.</p>
+  <div class="lab-cols"><div><h5>On your laptop (new Bash window — keep it open)</h5><div class="code"><div class="code-top"><span>Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>ssh -i ~/.ssh/azure-ai-lab -N -L 5000:localhost:5000 azureuser@&lt;CPU_IP&gt;
+# then browse to http://localhost:5000</code></pre></div></div><div><h5>In the browser</h5><ul><li>Blue banner: <b>CPU mode</b>, device AMD EPYC, model ResNet-50.</li><li>Choose one photo from <code>dataset/cpu-images</code> (e.g. a car) → <b>Classify</b>.</li><li>Read: label, confidence, top-5, preprocessing ms, inference ms, total server time.</li></ul></div></div>
+  <p class="expect"><b>Checkpoint:</b> e.g. <i>convertible 54.1 %</i>, inference ≈ 30–40 ms, total server time ≈ 0.04 s. Write these in the worksheet (step 18).</p></div>
+</section>
+<div class="connector" aria-hidden="true"></div>
+
+<div class="stage-divider reveal" id="partD" data-phase="gpu" data-nav="D · GPU VM" data-slide><span class="sd-num">PART D</span><span class="sd-name">The GPU VM</span><span class="sd-sec">Steps 10–14: copy, driver, verify, install, run</span></div>
+
+<section class="board wide reveal" id="stepsD" data-slide data-phase="gpu" data-nav="Steps 10–14">
+  <p class="sec-kicker">part D · steps 10–14</p>
+  <h2 class="sec-title">Teach Ubuntu to <span class="scribble">talk to the GPU</span></h2>
+<div class="lab-step"><h4><span class="n">10</span>Copy the GPU app and photos</h4>
+  <p class="lede">Same as step 6 with the <code>gpu-vm</code> folder and <code>gpu-images</code> (identical photos to the CPU set).</p>
+  <div class="code"><div class="code-top"><span>Bash — on your laptop, inside azure-ai-image-classification</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>ssh -i $SSH_KEY -o StrictHostKeyChecking=accept-new azureuser@$GPU_IP "mkdir -p ~/azure-ai-image-classification/dataset"
+scp -i $SSH_KEY -r gpu-vm azureuser@$GPU_IP:~/azure-ai-image-classification/
+scp -i $SSH_KEY -r dataset/gpu-images dataset/dataset-readme.csv azureuser@$GPU_IP:~/azure-ai-image-classification/dataset/</code></pre></div>
+  <p class="expect"><b>Checkpoint:</b> <code>gpu-vm</code> on the VM contains <code>install-nvidia-driver.sh</code>, <code>install.sh</code> and <code>run.sh</code>.</p></div>
+<div class="lab-step"><h4><span class="n">11</span>Install the NVIDIA driver (branch 580) and reboot</h4>
+  <p class="lede">Without the driver, Linux sees the T4 but can't use it. <b>Always pin branch 580</b>: the newest branch (620) installs without errors but leaves the GPU unusable on Azure's Ubuntu kernel.</p>
+  <div class="code"><div class="code-top"><span>on the GPU VM — ssh -i ~/.ssh/azure-ai-lab azureuser@$GPU_IP</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>cd ~/azure-ai-image-classification/gpu-vm
+chmod +x *.sh
+DRIVER_BRANCH=580 ./install-nvidia-driver.sh     # 3–7 minutes
+sudo reboot                                      # like any new driver, it needs a restart</code></pre></div>
+  <p class="expect"><b>Checkpoint:</b> the script ends with “A reboot is required to load the driver”; your SSH connection closes on reboot.</p></div>
+<div class="lab-step"><h4><span class="n">12</span>Prove the GPU works with nvidia-smi</h4>
+  <p class="lede">Wait about a minute, reconnect, and ask the driver what it sees.</p>
+  <div class="code"><div class="code-top"><span>on the GPU VM</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>nvidia-smi
+# Driver Version: 580.x    CUDA Version: 13.0
+# Tesla T4   …   0MiB / 16384MiB   0%</code></pre></div>
+  <p class="expect"><b>Checkpoint:</b> the table lists <b>Tesla T4</b> and <b>16384MiB</b>. “CUDA Version 13.0” is the newest CUDA this driver supports — PyTorch will bring its own 12.1 runtime. If it fails, see Troubleshooting before going on.</p></div>
+<div class="lab-step"><h4><span class="n">13</span>Install Python, CUDA PyTorch and the app</h4>
+  <p class="lede">Same script name, different content: this one installs the <b>CUDA build</b> of PyTorch (~3 GB with its CUDA libraries) and refuses to continue if the GPU isn't usable. The separate CUDA Toolkit is not needed.</p>
+  <div class="code"><div class="code-top"><span>on the GPU VM</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>cd ~/azure-ai-image-classification/gpu-vm
+./install.sh           # about 8 minutes</code></pre></div>
+  <p class="expect"><b>Checkpoint:</b> <code>PyTorch 2.5.1+cu121</code>, CUDA build 12.1, <code>torch.cuda.is_available(): True</code>, GPU Tesla T4, “Matrix multiply on the GPU succeeded”, <b>READY</b>.</p></div>
+<div class="lab-step"><h4><span class="n">14</span>Start the GPU app and open it on port 5001</h4>
+  <p class="lede">Your laptop's port 5000 is already used by the CPU tunnel, so map the GPU app to <b>5001</b> — then both apps are open side by side.</p>
+  <div class="lab-cols"><div><h5>On the GPU VM</h5><div class="code"><div class="code-top"><span>Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>tmux new -s app
+./run.sh               # Loading resnet50 on device cuda … :5000
+# Ctrl+B then D to detach
+watch -n 1 nvidia-smi  # optional, in a second SSH window</code></pre></div></div><div><h5>On your laptop (another window)</h5><div class="code"><div class="code-top"><span>Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>ssh -i ~/.ssh/azure-ai-lab -N -L 5001:localhost:5000 azureuser@&lt;GPU_IP&gt;
+# browse to http://localhost:5001</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> green banner — <b>GPU mode</b>, CUDA, Tesla T4, same model and PyTorch version.</p></div>
+</section>
+<div class="connector" aria-hidden="true"></div>
+
+<div class="stage-divider reveal" id="partE" data-phase="compare" data-nav="E · Compare" data-slide><span class="sd-num">PART E</span><span class="sd-name">Compare CPU and GPU</span><span class="sd-sec">Steps 15–18: one photo, 100 photos, benchmark, chart</span></div>
+
+<section class="board wide reveal" id="stepsE" data-slide data-phase="compare" data-nav="Steps 15–18">
+  <p class="sec-kicker">part E · steps 15–18</p>
+  <h2 class="sec-title">Measure, don't guess — <span class="scribble">same input, both VMs</span></h2>
+<div class="lab-step"><h4><span class="n">15</span>Same photo on both apps</h4>
+  <p class="lede">Upload one identical photo (e.g. the eagle) to localhost:5000 and localhost:5001.</p>
+  <p class="expect"><b>Checkpoint:</b> identical label and confidence on both (e.g. <i>bald eagle 34.5 %</i>). Server time ≈ 0.033 s on the CPU vs ≈ 0.011 s on the GPU — about 3× for a single photo.</p></div>
+<div class="lab-step"><h4><span class="n">16</span>100 photos on both apps</h4>
+  <p class="lede">Select all 100 photos from <code>cpu-images</code> (CPU app) and <code>gpu-images</code> (GPU app) set <b>Batch size 32</b> on both pages, and classify. 100 photos become 4 model calls of up to 32 photos each.</p>
+  <p class="expect"><b>Checkpoint:</b> summary dashboard — 100/100 classified on both; total server processing time ≈ 4.8 s (CPU) vs ≈ 0.49 s (GPU); average ≈ 48 ms vs ≈ 4.9 ms per photo; GPU utilisation peak around 28 %, GPU memory peak ~0.5 GB. Download <code>predictions.csv</code> from each.</p>
+  <p class="mini">Seeing a much smaller gap? Others may be using the same VMs, and browser upload time is included in wall-clock time. Compare <b>server processing time</b>, on an idle VM.</p></div>
+<div class="lab-step"><h4><span class="n">17</span>Run the benchmark on each VM</h4>
+  <p class="lede">A fair test: 100 photos × batch sizes 1, 8, 16, 32 × 3 repetitions, warm-up first, median reported, GPU timing synchronised. Stop the web app first (<code>tmux attach -t app</code> → Ctrl+C) so nothing else competes.</p>
+  <div class="code"><div class="code-top"><span>on each VM</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>cd ~/azure-ai-image-classification/cpu-vm     # gpu-vm on the GPU VM
+./run.sh benchmark
+ls results/benchmarks/                         # e.g. 20261207-190325_cpu/  20261208-000232_cuda/</code></pre></div>
+  <p class="expect"><b>Checkpoint:</b> each run folder contains <code>benchmark-results.csv</code>. Expect roughly 17–25 img/s on the CPU and 140–306 img/s on the GPU.</p></div>
+<div class="lab-step"><h4><span class="n">18</span>Build the comparison chart and fill in the worksheet</h4>
+  <p class="lede">Bring the CPU results to the GPU VM, then let <code>compare.py</code> check fairness (same weights, same photos) and draw the chart.</p>
+  <div class="code"><div class="code-top"><span>Bash — laptop, then the GPU VM</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code># on the laptop: copy the CPU CSV down, then up to the GPU VM
+scp -i $SSH_KEY "azureuser@$CPU_IP:~/azure-ai-image-classification/cpu-vm/results/benchmarks/*_cpu/benchmark-results.csv" ./cpu-benchmark-results.csv
+scp -i $SSH_KEY ./cpu-benchmark-results.csv azureuser@$GPU_IP:~/
+
+# on the GPU VM
+cd ~/azure-ai-image-classification/gpu-vm && source .venv/bin/activate
+python compare.py --cpu ~/cpu-benchmark-results.csv \
+  --gpu results/benchmarks/&lt;run&gt;_cuda/benchmark-results.csv --output ~/comparison
+cat ~/comparison/comparison-summary.txt
+
+# on the laptop: download the chart
+scp -i $SSH_KEY -r azureuser@$GPU_IP:~/comparison ./</code></pre></div>
+  <div class="table-wrap"><table class="sk-table vs"><thead><tr><th scope="col">Batch</th><th scope="col">CPU img/s</th><th scope="col">GPU img/s</th><th scope="col">Speed-up</th><th scope="col">Inference-only speed-up</th><th scope="col">Yours</th></tr></thead><tbody>
+    <tr><th scope="row">1</th><td>24.30</td><td>139.88</td><td>5.76×</td><td>6.65×</td><td></td></tr>
+    <tr><th scope="row">8</th><td>25.20</td><td>269.08</td><td>10.68×</td><td>14.82×</td><td></td></tr>
+    <tr><th scope="row">16</th><td>20.31</td><td>299.27</td><td>14.74×</td><td>21.09×</td><td></td></tr>
+    <tr><th scope="row">32</th><td>17.39</td><td>305.92</td><td>17.59×</td><td>24.99×</td><td></td></tr>
+  </tbody></table></div>
+  <p class="expect"><b>Checkpoint:</b> every fairness check says <b>SAME</b> (weights SHA-256, dataset, image count, precision, PyTorch base version), and you have <code>CPU-vs-GPU-comparison.png</code>. Reference numbers above were measured on Azure (CPU: AMD EPYC 7763, 8 vCPU; GPU: Tesla T4).</p>
+  <p class="mini">Why is “inference-only” higher? JPEG decoding and preprocessing run on the CPU on both VMs — and the GPU VM has only 4 vCPUs. Inference-only isolates the processor that runs the model.</p></div>
+</section>
+<div class="connector" aria-hidden="true"></div>
+
+<div class="stage-divider reveal" id="partF" data-phase="clean" data-nav="F · Clean Up" data-slide><span class="sd-num">PART F</span><span class="sd-name">Clean Up</span><span class="sd-sec">Steps 19–20 — do not skip</span></div>
+
+<section class="board wide reveal" id="cleanup" data-slide data-phase="clean" data-nav="Steps 19–20">
+  <p class="sec-kicker">part F · steps 19–20</p>
+  <h2 class="sec-title">Stop the meter — <span class="scribble red">the GPU bills every hour</span></h2>
+<div class="lab-step"><h4><span class="n">19</span>Stop the apps and deallocate both VMs</h4>
+  <p class="lede">Ctrl+C only stops Python; <code>sudo shutdown</code> leaves the VM allocated and still billed. Deallocate.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Each VM → Overview → <b>Stop</b> → wait for <i>Stopped (deallocated)</i>.</li><li>Optional safety net: VM → Auto-shutdown → On, 17:30, your time zone.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>az vm deallocate -g rg-ai-cpu-gpu-lab -n vm-ai-gpu
+az vm deallocate -g rg-ai-cpu-gpu-lab -n vm-ai-cpu
+az vm list -d -g rg-ai-cpu-gpu-lab --query "[].{name:name, state:powerState}" -o table
+az vm auto-shutdown -g rg-ai-cpu-gpu-lab -n vm-ai-gpu --time 1730   # UTC, if you keep it</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> both show <b>VM deallocated</b>. Disks and public IPs still cost a little until step 20.</p></div>
+<div class="lab-step"><h4><span class="n">20</span>Delete the resource group</h4>
+  <p class="lede">Removes the VMs, the 64 + 128 GiB disks, NICs, public IPs, NSGs and the VNet in one go.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Resource groups → <code>rg-ai-cpu-gpu-lab</code> → Delete resource group → type the name → Delete.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>Bash</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>az group delete -n rg-ai-cpu-gpu-lab --yes --no-wait
+az group exists -n rg-ai-cpu-gpu-lab      # false after a few minutes</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> <code>false</code>. Keep your worksheet, <code>predictions.csv</code> files and the comparison chart.</p></div>
+</section>
+<div class="connector" aria-hidden="true"></div>
+
+<section class="board wide reveal" id="trouble" data-slide data-phase="clean" data-nav="Troubleshooting">
+  <p class="sec-kicker">match the symptom, then fix the layer it points to</p>
+  <h2 class="sec-title">Troubleshooting</h2>
+  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Symptom</th><th scope="col">Cause</th><th scope="col">Fix</th></tr></thead><tbody>
+    <tr><th scope="row">GPU size greyed out / <i>QuotaExceeded</i></th><td>No NCASv3_T4 vCPU quota in the region (or a free-trial subscription)</td><td>Step 1: request quota; upgrade to pay-as-you-go; or try another region</td></tr>
+    <tr><th scope="row"><i>SkuNotAvailable</i> / capacity error</th><td>No T4 capacity in that region or zone right now</td><td>Choose another region (e.g. West US 2, South Central US) — re-run <code>list-skus</code></td></tr>
+    <tr><th scope="row"><code>ssh</code> times out</th><td>Your public IP changed, or the NSG isn't on the subnet</td><td>Update the rule source to <code>$(curl -s https://api.ipify.org)/32</code>; check the subnet's NSG</td></tr>
+    <tr><th scope="row"><code>./install.sh: Permission denied</code></th><td>Skipped <code>chmod +x *.sh</code></td><td>Run it in the folder, then retry</td></tr>
+    <tr><th scope="row"><code>nvidia-smi: command not found</code></th><td>Driver not installed</td><td>Step 11</td></tr>
+    <tr><th scope="row"><code>nvidia-smi</code>: couldn't communicate with the NVIDIA driver</th><td>No reboot · Secure Boot on · driver 620 installed</td><td>Reboot; turn Secure Boot off (Stop → Configuration); <code>sudo apt-get purge -y "*nvidia*620*"</code>, re-run with <code>DRIVER_BRANCH=580</code>, reboot</td></tr>
+    <tr><th scope="row">App shows a red <b>DEVICE ERROR</b> on the GPU VM</th><td>CUDA not available — the app never silently falls back to the CPU</td><td>Fix <code>nvidia-smi</code> first, then <code>./install.sh</code> again</td></tr>
+    <tr><th scope="row">Browser: <i>This site can't be reached</i></th><td>Tunnel window closed, or the app isn't running</td><td>Reopen the <code>ssh -N -L</code> window; on the VM <code>tmux attach -t app</code></td></tr>
+    <tr><th scope="row"><i>bind: Address already in use</i> when tunnelling</th><td>Laptop port already used (e.g. 5000 by the CPU tunnel)</td><td>Use 5001 for the GPU tunnel</td></tr>
+    <tr><th scope="row">Upload rejected</th><td>Not a real JPEG/PNG, over 10 MB, or more than 100 files</td><td>Use the dataset photos; the app lists failed files with the reason</td></tr>
+    <tr><th scope="row">GPU barely faster</th><td>Shared VM / upload time / batch 1</td><td>Compare server time on an idle VM; run the benchmark (step 17)</td></tr>
+  </tbody></table></div>
+</section>
+<div class="connector" aria-hidden="true"></div>
+
+<section class="stage stage--project wide reveal" id="submit" data-slide data-phase="clean" data-nav="Submit">
+  <span class="stamp proj-stamp">SUBMIT</span>
+  <h2 class="sec-title" style="margin-top:.4rem">What to hand in (post in the group)</h2>
+  <ol class="steps">
+    <li>Your own drawing of both VM stacks, from the web app down to the hardware.</li>
+    <li><code>nvidia-smi</code> output showing Tesla T4 and 16384MiB, and the <code>install.sh</code> line <code>torch.cuda.is_available(): True</code>.</li>
+    <li>Screenshots of the same photo classified on both apps (label, confidence, server time).</li>
+    <li>Both 100-photo summary dashboards.</li>
+    <li>Your completed worksheet table and <code>CPU-vs-GPU-comparison.png</code>.</li>
+    <li>A screenshot showing <code>rg-ai-cpu-gpu-lab</code> deleted.</li>
+  </ol>
+  <p class="sticky wide">Interview line to practise: “Same model, same photos, same answers — the T4 ran ResNet-50 inference up to 18× faster end-to-end and 25× for inference alone, because its thousands of cores do the matrix maths in parallel.”</p>
+</section>
+<div class="connector" aria-hidden="true"></div>
+
+<section class="board wide reveal" id="interview" data-slide data-phase="clean" data-nav="Check Yourself">
   <div class="terms-tools">
-    <div><p class="sec-kicker">36 questions · click to reveal the answer</p><h2 class="sec-title" style="margin:0">Interview Questions</h2></div>
+    <div><p class="sec-kicker">click to reveal the answer</p><h2 class="sec-title" style="margin:0">Check Your Understanding</h2></div>
     <button class="btn" type="button" id="btnTermsAll" aria-pressed="false">Open all answers</button>
   </div>
-  <h3 class="qa-group">VNet peering basics</h3><div class="qa-list"><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa1"><span class="qn">1</span><span class="term-name">What is VNet peering?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa1"><div class="term-body"><p>A connection between two Azure virtual networks that lets resources in each communicate over private IP addresses, across the Microsoft backbone, without gateways, VPNs or public IPs.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa2"><span class="qn">2</span><span class="term-name">Why can&#x27;t two VMs in different VNets talk by default?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa2"><div class="term-body"><p>Each VNet only has routes for its own address space; traffic to other private ranges is dropped (next hop None). The VNets must be connected, typically by peering.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa3"><span class="qn">3</span><span class="term-name">Why must peered VNets have non-overlapping address spaces?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa3"><div class="term-body"><p>Overlapping ranges make routing ambiguous — the same IP would exist in both networks — so Azure refuses to peer them.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa4"><span class="qn">4</span><span class="term-name">Does peered traffic go over the internet?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa4"><div class="term-body"><p>No. It stays on Microsoft&#x27;s private backbone network, with low latency and high bandwidth.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa5"><span class="qn">5</span><span class="term-name">Regional vs global VNet peering?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa5"><div class="term-body"><p>Regional peers VNets in the same region; global peers VNets in different regions. Same mechanism, private backbone; global costs more per GB.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa6"><span class="qn">6</span><span class="term-name">Do you configure peering on both VNets?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa6"><div class="term-body"><p>A peering is two links, one on each VNet. The portal creates both from one form; with Azure CLI or Terraform you create both explicitly. Until both exist the status is Initiated.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa7"><span class="qn">7</span><span class="term-name">What are the peering status values?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa7"><div class="term-body"><p>Initiated (only one link), Connected (both links, working) and Disconnected (one side deleted — delete and recreate). Sync status should be Fully synchronized.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa8"><span class="qn">8</span><span class="term-name">After peering, do you need to add routes?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa8"><div class="term-body"><p>Not in Azure — system routes with next hop VNetPeering are added automatically. In AWS VPC peering you must add routes to each VPC&#x27;s route tables.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa9"><span class="qn">9</span><span class="term-name">What does “allow virtual network access” do?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa9"><div class="term-body"><p>It permits traffic from the remote VNet into the local VNet. Disabling it on one link blocks that direction.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa10"><span class="qn">10</span><span class="term-name">What does “allow forwarded traffic” do?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa10"><div class="term-body"><p>It accepts traffic that a firewall/NVA in the peered VNet forwarded, not just traffic that originated there. Needed in hub-and-spoke designs with a central firewall.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa11"><span class="qn">11</span><span class="term-name">What are gateway transit and use remote gateways?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa11"><div class="term-body"><p>Gateway transit (set on the hub) lets peered VNets use the hub&#x27;s VPN/ExpressRoute gateway or route server; use remote gateways (set on the spoke) makes the spoke use it.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa12"><span class="qn">12</span><span class="term-name">Can you peer VNets in different subscriptions or tenants?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa12"><div class="term-body"><p>Yes. Different subscriptions in one tenant: pick the subscription or use the resource ID. Different tenants: use the resource ID and have network permissions (e.g. Network Contributor) on both VNets.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa13"><span class="qn">13</span><span class="term-name">Is VNet peering free?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa13"><div class="term-body"><p>Creating it is free; data is charged per GB inbound and outbound on both sides, even within one region. Global peering costs more.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa14"><span class="qn">14</span><span class="term-name">VNet peering vs VNet-to-VNet VPN?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa14"><div class="term-body"><p>Peering: no gateway, lowest latency, highest bandwidth, per-GB charge. VPN: IPsec through gateways, bandwidth limited by gateway SKU, hourly gateway cost — used when encryption through a gateway is required or for on-premises style connectivity.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa15"><span class="qn">15</span><span class="term-name">Why not just give both VMs public IPs to connect them?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa15"><div class="term-body"><p>It exposes both to the internet and sends internal traffic over public addresses. Peering keeps it private and is the correct design.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa16"><span class="qn">16</span><span class="term-name">Can you change a peered VNet&#x27;s address space?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa16"><div class="term-body"><p>Yes — add or modify ranges, then sync the peering. Subnet prefixes can only be changed when the subnet has no resources.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa17"><span class="qn">17</span><span class="term-name">Can you move a VM to a different VNet?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa17"><div class="term-body"><p>No. Recreate it in the target VNet (for example from its disk). Within the same VNet a NIC can be moved to another subnet.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa18"><span class="qn">18</span><span class="term-name">Can Azure resources be renamed?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa18"><div class="term-body"><p>Almost never — VNets, VMs, peerings and most resources keep the name they&#x27;re created with. That&#x27;s why naming conventions matter.</p></div></div></article></div><h3 class="qa-group">Application tiers &amp; security</h3><div class="qa-list"><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa19"><span class="qn">19</span><span class="term-name">Explain a three-tier application.</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa19"><div class="term-body"><p>Front end (presentation, user-facing), back end (business logic) and database (data). Users reach only the front end; it calls the back end, which calls the database.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa20"><span class="qn">20</span><span class="term-name">How does the front end call a back end in a peered VNet?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa20"><div class="term-body"><p>By the back end&#x27;s private IP or private DNS name and port (e.g. http://10.1.0.4:8080), over the peering.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa21"><span class="qn">21</span><span class="term-name">After peering, which subnets can talk?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa21"><div class="term-body"><p>All subnets of both VNets, on any port, because the VirtualNetwork service tag includes peered ranges and AllowVnetInBound permits it. Restrict with NSGs.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa22"><span class="qn">22</span><span class="term-name">How would you stop a dev subnet reaching production after peering?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa22"><div class="term-body"><p>NSG rules on the production subnet: allow only the required source ranges and ports, then deny VirtualNetwork at a higher priority number.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa23"><span class="qn">23</span><span class="term-name">Does the VirtualNetwork service tag include peered VNets?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa23"><div class="term-body"><p>Yes — it covers the VNet&#x27;s own space plus peered VNets and connected on-premises ranges.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa24"><span class="qn">24</span><span class="term-name">How would you network a database tier?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa24"><div class="term-body"><p>No public IP, its own subnet or VNet, NSG allowing only the back end on the DB port, ideally a PaaS database reached through a private endpoint.</p></div></div></article></div><h3 class="qa-group">Scale &amp; hub-and-spoke</h3><div class="qa-list"><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa25"><span class="qn">25</span><span class="term-name">Is VNet peering transitive?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa25"><div class="term-body"><p>No. If A↔B and B↔C are peered, A cannot reach C. Peer A↔C directly or route through a hub with a firewall/NVA.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa26"><span class="qn">26</span><span class="term-name">How many peerings does a full mesh of n VNets need?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa26"><div class="term-body"><p>n(n−1)/2 — for example 4 VNets need 6, 10 VNets need 45.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa27"><span class="qn">27</span><span class="term-name">What is hub-and-spoke?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa27"><div class="term-body"><p>A central hub VNet holding shared services (firewall, VPN/ExpressRoute gateway, Bastion, DNS) peered to workload spoke VNets. Adding a spoke needs one peering.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa28"><span class="qn">28</span><span class="term-name">Can spokes communicate with each other through the hub automatically?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa28"><div class="term-body"><p>No. Peering isn&#x27;t transitive; spoke-to-spoke traffic must be routed via a firewall/NVA in the hub using UDRs and allow-forwarded-traffic, or connected with Azure Virtual Network Manager or Virtual WAN.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa29"><span class="qn">29</span><span class="term-name">Hub-and-spoke vs Azure Virtual WAN?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa29"><div class="term-body"><p>Hub-and-spoke is a design you build and operate yourself with VNets and peering; Virtual WAN is a Microsoft-managed hub service providing the same topology with built-in routing and connectivity.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa30"><span class="qn">30</span><span class="term-name">What is a landing zone?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa30"><div class="term-body"><p>A pre-built, governed Azure environment — typically hub-and-spoke networking plus identity, policy, security and management — that application workloads are deployed into.</p></div></div></article></div><h3 class="qa-group">Operations &amp; troubleshooting</h3><div class="qa-list"><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa31"><span class="qn">31</span><span class="term-name">How do you troubleshoot connectivity between VMs in peered VNets?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa31"><div class="term-body"><p>Check peering status (Connected, synced), effective routes (VNetPeering route present), NSG effective rules on both NICs/subnets, then test with ping, nc/telnet on the port, and Network Watcher connection troubleshoot / IP flow verify.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa32"><span class="qn">32</span><span class="term-name">How do you make a VM&#x27;s private IP static?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa32"><div class="term-body"><p>NIC → IP configurations → set allocation to Static (an address from the subnet).</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa33"><span class="qn">33</span><span class="term-name">You forgot a VM&#x27;s admin password. What do you do?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa33"><div class="term-body"><p>VM → Help → Reset password, enter the username and a new password; it uses the VM access extension.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa34"><span class="qn">34</span><span class="term-name">A VM was created with “no infrastructure redundancy”. Which zone is it in?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa34"><div class="term-body"><p>It is non-zonal — Azure places it and gives no zone guarantee. Pick a zone explicitly when zone placement matters.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa35"><span class="qn">35</span><span class="term-name">What makes a VM private at creation time?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa35"><div class="term-body"><p>Setting Public IP to None in the Networking tab; it then has only a private IP and is reachable only from connected networks.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa36"><span class="qn">36</span><span class="term-name">A VM size isn&#x27;t available. What are your options?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa36"><div class="term-body"><p>Pick another size or series (e.g. D-series v5/v6 or Bsv2), another region, or request a vCPU quota increase under Subscription → Usage + quotas.</p></div></div></article></div>
+  <h3 class="qa-group">Day 7 lab</h3><div class="qa-list"><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa1"><span class="qn">1</span><span class="term-name">Which two layers differ between the CPU VM and the GPU VM stacks?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa1"><div class="term-body"><p>The NVIDIA driver (only on the GPU VM) and the PyTorch build: +cpu on the CPU VM, +cu121 (CUDA) on the GPU VM.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa2"><span class="qn">2</span><span class="term-name">Why was DRIVER_BRANCH=580 set when installing the driver?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa2"><div class="term-body"><p>The newest branch (620) installed without errors but left the GPU unusable on Azure&#x27;s Ubuntu kernel; 580 was tested and works.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa3"><span class="qn">3</span><span class="term-name">What two outputs prove the GPU is usable?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa3"><div class="term-body"><p>nvidia-smi listing Tesla T4 with 16384MiB, and install.sh printing torch.cuda.is_available(): True with a successful GPU matrix multiply.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa4"><span class="qn">4</span><span class="term-name">Why was the GPU app opened on localhost:5001?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa4"><div class="term-body"><p>Port 5000 on the laptop was already used by the CPU tunnel; -L 5001:localhost:5000 maps laptop 5001 to the VM&#x27;s 5000.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa5"><span class="qn">5</span><span class="term-name">Why did both VMs give the same label and confidence for the eagle?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa5"><div class="term-body"><p>Same ResNet-50 weights, same preprocessing and FP32 maths — the hardware changes speed, not the result.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa6"><span class="qn">6</span><span class="term-name">Why is the inference-only speed-up higher than the end-to-end speed-up?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa6"><div class="term-body"><p>JPEG decoding and preprocessing run on the CPU on both VMs (and the GPU VM has only 4 vCPUs); inference-only measures just the model on each processor.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa7"><span class="qn">7</span><span class="term-name">Why stop the web app before running the benchmark?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa7"><div class="term-body"><p>So nothing competes for CPU/GPU during measurement — a fair benchmark runs on an otherwise idle machine.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa8"><span class="qn">8</span><span class="term-name">What is the difference between step 19 and step 20 for cost?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa8"><div class="term-body"><p>Deallocating stops compute billing but disks and public IPs still cost money; deleting the resource group removes everything.</p></div></div></article></div>
 </section>
-<div class="connector" aria-hidden="true"></div>
-</div>
 
-<section class="journey" id="journey" data-slide data-phase="build" data-nav="★ Recap">
-  <p class="sec-kicker">the whole chapter, end to end</p>
-  <h2 class="sec-title"><span class="scribble red">DAY 04 RECAP</span></h2>
+<section class="journey" id="journey" data-slide data-phase="clean" data-nav="★ Lab Recap">
+  <p class="sec-kicker">the whole lab, end to end</p>
+  <h2 class="sec-title"><span class="scribble red">DAY 07 LAB RECAP</span></h2>
   <div class="board journey-board tape reveal">
     <div class="journey-controls">
-      <button class="btn primary" type="button" id="btnPlay">▶ Play the story</button>
+      <button class="btn primary" type="button" id="btnPlay">▶ Play the lab story</button>
       <button class="btn" type="button" id="btnReset">↺ Reset</button>
     </div>
-    <p class="journey-caption" id="journeyCaption" aria-live="polite">Press play — from two isolated VNets to a hub-and-spoke network.</p>
+    <p class="journey-caption" id="journeyCaption" aria-live="polite">Press play — from zero GPU quota to a measured CPU-vs-GPU chart.</p>
     <div class="journey-map" id="journeyMap"></div>
   </div>
   <div class="closing reveal">
-    <blockquote>“Two VNets are two islands. Peering builds the bridge over Microsoft's backbone — and NSGs decide who may cross it.”</blockquote>
-    <blockquote class="blue">“When the islands multiply, stop building bridges between every pair. Build a hub.”</blockquote>
-    <p class="sticky" style="font-size:clamp(1.5rem,3.2vw,2rem)">Practise it — networking only sticks when you break it and fix it yourself.</p>
-    <div><span class="next-box">NEXT → NSGs ON PEERED NETWORKS · NAT GATEWAY · LANDING ZONES <a href="Lab-Guides/Lab-Connect-Frontend-and-Backend-VNets-with-VNet-Peering.html">do the lab first ↗</a></span></div>
+    <blockquote>“Two VMs, one brain. The CPU VM answered every photo correctly — the GPU VM gave the very same answers, up to 18 times faster. That is why AI runs on GPUs, and why you deallocate them the moment you're done.”</blockquote>
+    <div><span class="next-box">REVISE → DAY 7 CONCEPT NOTES <a href="../07-AI-Fundamentals-CPU-vs-GPU-and-Image-Classification-on-Azure.html">open the notes ↗</a></span></div>
   </div>
 </section>
 
 </main>
 
 <footer>
-  <p class="foot-main">Day 04 · Stage 1 Foundations · Azure + AWS DevSecOps | AI Engineering | AIOps | SRE</p>
-  <p class="keys">Shortcuts: <kbd>P</kbd> presentation mode · <kbd>J</kbd> play the story · <kbd>←</kbd>/<kbd>→</kbd> previous/next slide (in presentation) · <kbd>Esc</kbd> close / exit · <a href="Azure-VMs-Pricing-Ports-and-NSG.html">VMs &amp; NSG notes</a> · <a href="Lab-Guides/Lab-Connect-Frontend-and-Backend-VNets-with-VNet-Peering.html">Day 4 lab</a></p>
+  <p class="foot-main">Day 07 Lab · Image Classification with ResNet-50 on an Azure CPU VM vs GPU VM</p>
+  <p class="keys">Shortcuts: <kbd>P</kbd> presentation mode · <kbd>J</kbd> play the lab story · <kbd>←</kbd>/<kbd>→</kbd> previous/next slide (in presentation) · <kbd>Esc</kbd> close / exit · <a href="../07-AI-Fundamentals-CPU-vs-GPU-and-Image-Classification-on-Azure.html">Concept notes</a> · <a href="06-Lab-Spoke-to-Spoke-Traffic-Through-Azure-Firewall-with-UDR.html">Day 6 lab</a></p>
 </footer>
 
 <div class="present-bar" aria-label="Presentation controls" role="toolbar">
@@ -1260,19 +1173,24 @@ ssh devopsuser@10.1.0.4          # password prompt → you're on the back-end VM
      [display name, short answer, the problem it solves]
   ------------------------------------------------------------------ */
   var WHY_LIST = [
-    ["Frontend VNet", "Where users arrive.", "The VNet holding the user-facing tier; it is the only part with a public entry point."],
-    ["Backend VNet", "Where the business logic lives.", "A separate VNet for the back-end tier — private, with no public IP."],
-    ["Address Space", "Every network needs its own range.", "Peered VNets must not overlap: 10.0.0.0/16 and 10.1.0.0/16 can be peered; two 10.0.0.0/16 VNets cannot."],
-    ["No Route", "Separate VNets are islands.", "Without peering there is no route between them, so packets to the other VNet are dropped."],
-    ["VNet Peering", "Connect two VNets privately.", "A link that lets resources in two VNets talk over private IPs across the Microsoft backbone — no gateway, no internet."],
-    ["Microsoft Backbone", "Traffic never touches the internet.", "Peered traffic travels on Microsoft's private global network — low latency, high bandwidth."],
-    ["Effective Routes", "Proof that Azure knows the way.", "After peering, each NIC gets a system route to the peer's address space with next hop VNetPeering."],
-    ["Three Tiers", "Front end, back end, database.", "Users touch only the front end; it calls the back end, which calls the database — each tier more private than the last."],
-    ["NSG", "Peering opens the door; NSGs decide who walks in.", "Peering allows all subnets by default; NSG rules restrict which sources and ports are allowed."],
-    ["Non-transitive", "A friend of a friend is not a friend.", "A↔B and B↔C does not give A↔C. Every pair that must talk needs its own peering (or a routed hub)."],
-    ["Hub and Spoke", "One hub, many spokes.", "Spokes peer only with a central hub that holds shared services — far fewer peerings than a full mesh."],
-    ["Landing Zone", "A ready-made, governed Azure foundation.", "Hub-and-spoke networking, identity, policy and security set up once, before workloads land."],
-    ["Cleanup", "Nothing left billing.", "Delete the resource group — VNets, peerings, VMs, disks and IPs all go with it."]
+    ["Artificial Intelligence", "Software that acts smart.", "The big circle: any system that does tasks that normally need human intelligence — recognising, deciding, explaining, summarising."],
+    ["Machine Learning", "Learn rules from examples.", "Instead of writing 1,000 if-else rules for 'cat', show the computer thousands of labelled cat photos and let it learn the pattern."],
+    ["Deep Learning", "Many layers of learning.", "Machine learning with neural networks of many layers: early layers see colours and edges, later layers see shapes and whole objects."],
+    ["Generative AI", "Creates something new.", "Models that produce text, images, audio or video — an email reply, a lion character in a movie scene. ChatGPT is generative AI."],
+    ["Computer Vision", "AI that understands images.", "The AI field that reads photos and video: number plates, CCTV footfall, image classification."],
+    ["AI Model", "A trained mathematical function.", "Like funcmath() that returns 5 for 2+3 — but learned from data: it maps an input (a photo) to an output (a label + confidence)."],
+    ["ResNet-50", "The brain we deploy.", "A 50-layer image-classification network from Microsoft Research, pretrained on ImageNet's 1,000 categories."],
+    ["Confidence", "How sure the model is.", "A 0–100 % score for each label. 52 % cat vs 48 % rat → it answers 'cat', but only just."],
+    ["Inference", "Using a trained model.", "Giving an already-trained model new input and getting a prediction. No learning happens — just maths."],
+    ["PyTorch", "The engine that runs the model.", "The AI library that loads ResNet-50 and does its maths — the CPU build on one VM, the CUDA build on the other."],
+    ["CPU", "A few clever cores.", "Built for operating systems, web servers, databases: a handful of powerful cores doing different jobs."],
+    ["GPU", "Thousands of simple cores.", "Built for graphics, now used for AI: thousands of small cores doing the same maths on lots of data at once."],
+    ["CUDA", "How software gives work to an NVIDIA GPU.", "Compute Unified Device Architecture: NVIDIA's platform that lets programs (not just games) run maths on the GPU."],
+    ["NVIDIA Driver", "Lets Linux talk to the GPU.", "Without it Ubuntu sees the T4 card but can't use it. It also installs nvidia-smi."],
+    ["Batch Size", "Images processed together.", "Batch 32 = 32 images in one model call. GPUs love big batches; CPUs barely benefit."],
+    ["SSH Tunnel", "Open the app without opening a port.", "ssh -N -L 5000:localhost:5000 forwards your laptop's port 5000 to the VM over SSH — no port 5000 rule on the internet."],
+    ["Quota", "GPU vCPUs start at zero.", "Many subscriptions have no NCASv3_T4 vCPU quota — request it before you create the VM."],
+    ["Deallocate", "Stop the bill.", "Portal Stop or az vm deallocate. Shutting down from inside Ubuntu still bills compute."]
   ];
   var WHY = {};
   WHY_LIST.forEach(function (w) { WHY[w[0].toLowerCase()] = w; });
@@ -1456,7 +1374,7 @@ ssh devopsuser@10.1.0.4          # password prompt → you're on the back-end VM
     return '<li><a href="#' + t.id + '" data-target="' + t.id + '"><span class="dot" aria-hidden="true"></span>' + esc(t.getAttribute('data-nav')) + '</a></li>';
   }).join('');
   var navLinks = $$('a', navList);
-  var phaseOrder = ['problem', 'peering', 'tiers', 'scale', 'build'];
+  var phaseOrder = ['prepare', 'infra', 'cpu', 'gpu', 'compare', 'clean'];
   var phaseBtns = $$('.phase');
 
   function setActive(target) {
@@ -1500,19 +1418,18 @@ ssh devopsuser@10.1.0.4          # password prompt → you're on the back-end VM
 
   /* ---------------- THE JOURNEY map ---------------- */
   var JOURNEY = [
-    ["Day 3|recap", "net", "One VNet, two subnets — they talk by default."],
-    ["Separate|VNets", "hier", "Front end and back end move to their own VNets."],
-    ["No route", "alert", "Ping 10.1.0.4 → 100% packet loss."],
-    ["Non-overlapping|ranges", "dots", "10.0.0.0/16 and 10.1.0.0/16."],
-    ["VNet|peering", "loop", "One link, both directions, private IPs."],
-    ["Four|switches", "gear", "Access on; forwarded and gateway options as needed."],
-    ["Connected|+ routes", "sign", "Next hop VNetPeering appears automatically."],
-    ["Ping works", "check", "0% packet loss over the Microsoft backbone."],
-    ["Three tiers", "layers", "Front end → back end → database."],
-    ["NSGs still|matter", "shield", "Peering opens all subnets; NSGs narrow it."],
-    ["Non-|transitive", "alert", "A↔B and B↔C ≠ A↔C."],
-    ["Full mesh|explodes", "dots", "n(n−1)/2 peerings."],
-    ["Hub and|spoke", "hier", "One hub, one peering per spoke."]
+    ["GPU|quota", "ticket", "NCASv3_T4 ≥ 4 vCPUs in East US."],
+    ["Network", "net", "10.50.0.0/16 · two subnets · SSH from my IP."],
+    ["CPU VM", "chip", "D8as_v5 · 8 vCPU · no GPU."],
+    ["GPU VM", "gpu", "NC4as_T4_v3 · Secure Boot off."],
+    ["CPU|stack", "brain", "install.sh → PyTorch +cpu → READY."],
+    ["SSH|tunnel", "lock", "localhost:5000 → CPU app."],
+    ["Driver|580", "gear", "Reboot · nvidia-smi · Tesla T4."],
+    ["CUDA|PyTorch", "plug", "torch.cuda.is_available(): True."],
+    ["Same|photo", "target", "Bald eagle 34.5 % on both."],
+    ["100 photos", "graph", "4.8 s vs 0.49 s server time."],
+    ["Benchmark", "calc", "Up to ~18× end-to-end."],
+    ["Delete|the RG", "alert", "Deallocate, then delete."]
   ];
   var map = document.getElementById('journeyMap');
   var caption = document.getElementById('journeyCaption');
@@ -1585,7 +1502,7 @@ ssh devopsuser@10.1.0.4          # password prompt → you're on the back-end VM
   }
 
   function setCaption(i) {
-    if (i < 0) { caption.innerHTML = 'Press play — from two isolated VNets to a hub-and-spoke network.'; return; }
+    if (i < 0) { caption.innerHTML = 'Press play — from zero GPU quota to a measured CPU-vs-GPU chart.'; return; }
     var j = JOURNEY[i];
     caption.innerHTML = '<span class="step">Step ' + (i + 1) + ' / ' + JOURNEY.length + '</span> — ' + esc(j[0].replace('|', ' ')) + ': ' + esc(j[2]);
   }
@@ -1623,7 +1540,7 @@ ssh devopsuser@10.1.0.4          # password prompt → you're on the back-end VM
       else {
         jPlaying = false;
         jPacket.setAttribute('visibility', 'hidden');
-        caption.innerHTML = '<span class="step">Done.</span> Islands → bridge → guards → <span class="hl">a hub</span>.';
+        caption.innerHTML = '<span class="step">Done.</span> Two VMs, one brain — <span class="hl">the GPU answered up to 18× faster</span>.';
       }
     }
     jRaf = requestAnimationFrame(frame);
@@ -1773,20 +1690,23 @@ ssh devopsuser@10.1.0.4          # password prompt → you're on the back-end VM
     runSim();
   }
 
-  /* clickable architecture — Day 4 */
+  /* clickable architecture — Day 7 */
   var HOT = {
-    "user4": ["User / admin laptop", "Someone must reach the application and manage the VMs.", "Your laptop on the internet.", "Reaches only the front-end VM's public IP; the back end is reached in a second hop.", "ssh devopsuser@<fe-public-ip>, then ssh devopsuser@10.1.0.4.", "Why can't the laptop SSH straight to 10.1.0.4?", "It's a private IP in another VNet with no public IP — not routable from the internet."],
-    "rg4": ["Resource group · UHG-RG", "Both tiers belong to one application and one lifecycle.", "A logical container for both VNets, both VMs and the peering.", "Created first; deleting it removes everything, including the peerings.", "UHG-RG in Canada Central.", "Can VNets in one RG be in different regions?", "Yes — the RG is logical. Peering them is then global peering."],
-    "fevnet": ["Frontend VNet · uhg-fe-vnet · 10.0.0.0/16", "The user-facing tier is kept in its own network.", "A VNet whose address space must not overlap the back end's.", "Created with one subnet, fe-subnet 10.0.0.0/24.", "Holds UHG-FE-VM01 at 10.0.0.4.", "Why 10.0.0.0/16 and 10.1.0.0/16?", "Peered VNets must have non-overlapping address spaces."],
-    "bevnet": ["Backend VNet · uhg-be-vnet · 10.1.0.0/16", "Business logic is isolated from the internet-facing tier.", "A second VNet with its own, non-overlapping range.", "Created with be-subnet 10.1.0.0/24.", "Holds UHG-BE-VM01 at 10.1.0.4.", "Can two VNets use the same range?", "Yes, if they never need to connect — but then they can't be peered."],
-    "fesub": ["fe-subnet · 10.0.0.0/24", "VMs need a subnet to get an IP.", "The first /24 of the front-end VNet.", "Azure reserves 5 addresses; the first VM gets .4.", "UHG-FE-VM01 → 10.0.0.4.", "Can you resize a subnet later?", "Only while no resources are using it."],
-    "besub": ["be-subnet · 10.1.0.0/24", "The back-end VMs need their own range.", "The first /24 of the back-end VNet.", "First VM gets 10.1.0.4.", "UHG-BE-VM01 → 10.1.0.4.", "After peering, which subnets of the BE VNet can FE reach?", "All of them by default — restrict with NSGs if needed."],
-    "fevm": ["UHG-FE-VM01 (front end)", "Users need an entry point.", "Ubuntu VM with a public IP and private IP 10.0.0.4.", "The only VM reachable from the internet; it calls the back end over the private network.", "The calculator's screen: takes 3 and 4, shows 7.", "Why put only the front end in public?", "Smallest attack surface: back end and database stay private."],
-    "bevm": ["UHG-BE-VM01 (back end)", "Calculations and logic shouldn't be exposed.", "Ubuntu VM with private IP 10.1.0.4 and no public IP.", "Reachable only after peering, from the front-end VNet.", "Computes 3 + 4 = 7 and records it in the database.", "How does the front end call the back end?", "By private IP (or private DNS name) and port, over the peering."],
-    "pip4": ["Public IP on the front end", "Users and admins must reach the front end.", "Standard static public IP on UHG-FE-VM01's NIC.", "Copy it from Overview; SSH to it.", "Hop 1 of the two-hop SSH.", "Does the back end need one?", "No — that is the point of the design."],
-    "nopip4": ["No public IP on the back end", "Nothing on the internet should reach the back end directly.", "Public IP: None in the Networking tab.", "The only path in is from a peered VNet (or a jump host / Bastion).", "From your laptop, 10.1.0.4 is unreachable.", "What makes a VM 'private' at creation?", "Setting Public IP to None — the only change needed."],
-    "peer": ["VNet peering", "Two separate VNets have no route between them.", "A pair of peering links (FE→BE and BE→FE) that join the address spaces.", "VNet → Peerings → + Add → pick the remote VNet → allow access both ways → Add.", "Status: Connected · Fully synchronized. Ping 10.1.0.4 now works.", "Is peering transitive?", "No. A↔B and B↔C does not connect A and C."],
-    "backbone": ["Microsoft backbone network", "Peered traffic must stay private and fast.", "Microsoft's private global network between its datacenters.", "Peering traffic rides it — never the public internet, no gateway in the path.", "Same-region and global peering both use it.", "Is peering traffic encrypted?", "It stays on Microsoft's private network, isolated per customer. Add TLS in the application (or VNet encryption) if data-in-transit encryption is required."]
+    "laptop7": ["Your laptop", "You need to copy the app to each VM, run commands on it and open its web page.", "Windows/macOS/Linux laptop with an SSH client, scp or WinSCP, a browser and the Azure CLI.", "SSH (port 22) for commands, scp/WinSCP for files, and an SSH tunnel so http://localhost:5000 reaches the CPU app and :5001 the GPU app.", "ssh -i ~/.ssh/azure-ai-lab -N -L 5001:localhost:5000 azureuser@$GPU_IP → open http://localhost:5001.", "How do you open a web app on a VM without exposing its port to the internet?", "Use an SSH tunnel (local port forwarding): only port 22, restricted to your IP, is open; the app's port travels inside the encrypted SSH connection."],
+    "tunnel7": ["SSH tunnel · localhost:5000 / 5001", "Port 5000 on a public IP would let anyone on the internet use (and abuse) the app.", "Local port forwarding: your laptop listens on 5000/5001 and sends the traffic through SSH to port 5000 on the VM.", "ssh -N -L <laptop-port>:localhost:5000 user@<vm-ip>; keep that window open while you use the browser.", "CPU app → http://localhost:5000 (blue banner); GPU app → http://localhost:5001 (green banner).", "SSH tunnel vs NSG rule for port 5000 — which is safer?", "The tunnel: nothing but SSH is exposed and it is already authenticated. If you must open 5000, allow only your IP /32 and close it after the demo."],
+    "rg7": ["rg-ai-cpu-gpu-lab · East US", "Everything for the experiment must be easy to find, cost-track and delete in one go.", "One resource group holding the VNet, two subnets, two NSGs, two VMs, their disks, NICs and public IPs.", "az group create -n rg-ai-cpu-gpu-lab -l eastus … and at the end az group delete.", "Delete the group and every billable piece goes with it — including the GPU VM's 128 GiB disk.", "Why put a short-lived experiment in its own resource group?", "One lifecycle: cost is visible per group and a single delete removes everything, so nothing expensive is left running."],
+    "vnet7": ["vnet-ai-lab · 10.50.0.0/16", "The VMs need private addresses and a place to attach security rules.", "One VNet with snet-cpu 10.50.1.0/24 and snet-gpu 10.50.2.0/24.", "Separate subnets keep the two experiments' NSGs independent.", "10.50.x was chosen so it doesn't overlap the 10.0–10.2 ranges from earlier labs.", "Why two subnets for two VMs?", "Each gets its own NSG and could later get its own route table — clean separation of the CPU and GPU workloads."],
+    "nsg7": ["nsg-cpu / nsg-gpu · SSH from your IP only", "A VM with a public IP is scanned by bots within minutes.", "Subnet-level NSGs with one custom inbound rule: TCP 22 from MY_IP/32, priority 100. Nothing else from the internet.", "az network nsg rule create … --source-address-prefixes $MY_IP/32 --destination-port-ranges 22.", "The web app on port 5000 is never opened — it is reached through the SSH tunnel.", "Your home IP changes and SSH stops working. Why, and what do you do?", "The NSG only allows the old IP /32. Update the rule's source to the new IP (curl https://api.ipify.org)."],
+    "cpuvm7": ["vm-ai-cpu · Standard_D8as_v5", "To measure what the GPU adds, you need a strong CPU-only machine running the identical app.", "8 vCPU (AMD EPYC), 32 GB RAM, no GPU, Ubuntu 22.04, 64 GiB disk.", "Created with az vm create --size Standard_D8as_v5 into snet-cpu; ~US$0.34/hour (re-check in the pricing calculator).", "Measured: about 25 images/second for ResNet-50 at best.", "Does an AI model need a GPU to run?", "No — ResNet-50 runs fine on a CPU, just slower. GPUs matter when you need throughput (many images, many users) or big models."],
+    "gpuvm7": ["vm-ai-gpu · Standard_NC4as_T4_v3", "AI inference at scale needs parallel maths that CPUs can't deliver cheaply.", "4 vCPU (AMD EPYC), 28 GB RAM and 1 × NVIDIA Tesla T4 with 16 GB GPU memory.", "Needs NCASv3_T4 quota, Trusted Launch with Secure Boot OFF, the NVIDIA driver (branch 580), then the CUDA build of PyTorch. ~US$0.53/hour.", "Measured: up to ~306 images/second — about 12–18× the CPU VM.", "A GPU VM has only 4 vCPUs. Is that a problem?", "Not for inference — the model runs on the GPU. The CPU still decodes and preprocesses images, so very small CPU counts can become the bottleneck."],
+    "flask7": ["Web app · Flask + gunicorn on port 5000", "People need a simple page to upload photos, just as ChatGPT has a web page.", "The same Python Flask app on both VMs (blue banner = CPU, green = GPU) served by gunicorn.", "./run.sh inside tmux; uploads up to 100 images; shows label, confidence, top-5, timings, CPU/GPU utilisation.", "Summary dashboard: 100 images — CPU 4.8 s vs GPU 0.49 s server processing time.", "Why run the app inside tmux?", "tmux keeps the process alive when your SSH window closes; tmux attach -t app takes you back to it."],
+    "model7": ["ResNet-50 · the brain", "Training a vision model from scratch takes huge data and GPU time — a pretrained one is ready to use.", "A 50-layer convolutional neural network (Microsoft Research, 2015), IMAGENET1K_V2 weights, ~25.6 M parameters, ~100 MB, 1,000 ImageNet categories.", "Downloaded once by install.sh; identical weights (same SHA-256) on both VMs.", "Bald eagle 34.5 % on both VMs — same brain, same answer, different speed.", "Why do the CPU and GPU give the same predictions?", "Same model, same weights, same preprocessing, same FP32 maths. The hardware changes the speed, not the answer."],
+    "torchcpu7": ["PyTorch 2.5.1+cpu", "The model is just numbers; something must run its maths.", "PyTorch is the engine that makes the brain think. The +cpu build only knows how to use the processor.", "Installed by cpu-vm/install.sh into a Python virtual environment (.venv).", "verify: 'Matrix multiply on the CPU succeeded … READY'.", "What does the '+cpu' or '+cu121' in a PyTorch version mean?", "Which hardware the wheel was built for: +cpu runs only on the CPU; +cu121 bundles the CUDA 12.1 runtime and can use NVIDIA GPUs."],
+    "torchgpu7": ["PyTorch 2.5.1+cu121 (CUDA build)", "Only a CUDA build of PyTorch can send work to the GPU.", "The same PyTorch with the CUDA 12.1 runtime libraries inside the wheel (~2.5–3 GB). The separate CUDA Toolkit is NOT needed.", "gpu-vm/install.sh installs it and checks torch.cuda.is_available() == True; the app refuses to fall back to the CPU.", "App → PyTorch → CUDA → NVIDIA driver → Tesla T4.", "nvidia-smi says 'CUDA Version 13.0' but PyTorch says CUDA 12.1. Is that a conflict?", "No. nvidia-smi shows the newest CUDA the driver supports; PyTorch brings its own 12.1 runtime, which works on any newer driver."],
+    "driver7": ["NVIDIA driver · branch 580", "Ubuntu can see the T4 card but has no idea how to use it — like a laptop without its graphics driver.", "The kernel driver plus nvidia-smi. Pinned to branch 580; the newest branch (620) installed but did not work on Azure's Ubuntu kernel.", "DRIVER_BRANCH=580 ./install-nvidia-driver.sh → sudo reboot → nvidia-smi shows Tesla T4, 16384MiB.", "If Secure Boot is on, the unsigned module is refused: 'couldn't communicate with the NVIDIA driver'.", "nvidia-smi fails after installing the driver. What do you check?", "Reboot done? Secure Boot off? Right driver branch (580)? Then reinstall and reboot again."],
+    "ubuntu7": ["Ubuntu 22.04 LTS", "Every layer above needs an operating system.", "The Linux image Azure installs for you on both VMs.", "--image Ubuntu2204; user azureuser with an SSH key.", "Same OS on both VMs keeps the comparison fair.", "Who installs the OS on an Azure VM?", "Azure, from the image you pick. Everything above it — drivers, libraries, app — is your job (or your automation's)."],
+    "cpuhw7": ["Hardware · 8 vCPU AMD EPYC · 32 GB", "This is the processor that will do all of ResNet-50's multiplications on the CPU VM.", "8 virtual CPUs — 8 'clever' cores that can run 8 things in parallel.", "Attached by Azure when the VM starts; you choose it with the VM size.", "The CPU app used 8 threads; bigger batches made it slower per image, not faster.", "Why doesn't a bigger batch help the CPU much?", "8 cores are already busy at batch 1–8; extra images just queue and use more memory and cache."],
+    "t47": ["Tesla T4 · 16 GB GPU memory", "Thousands of simple cores do the same multiplication on many pixels at once — exactly what a neural network needs.", "An NVIDIA Turing data-centre GPU: 2,560 CUDA cores, 320 Tensor Cores, 16 GB GDDR6, 70 W.", "Attached by Azure to NCas_T4_v3 VMs; visible to Linux only after the driver is installed.", "During 100 images it peaked at ~28 % utilisation and ~0.5 GB memory — lots of headroom left.", "What is VRAM and why does it matter?", "The GPU's own memory. The model and each batch must fit in it; bigger models or batches need more VRAM."]
   };
   function showHot(el) {
     var key = el.getAttribute('data-hot');
@@ -1816,25 +1736,44 @@ ssh devopsuser@10.1.0.4          # password prompt → you're on the back-end VM
     });
   });
 
-  /* mesh vs hub-and-spoke calculator */
-  var meshIn = document.getElementById('meshN');
-  function polar(cx, cy, r, i, n) { var a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
-  function drawMesh() {
-    var n = +meshIn.value, W = 300, H = 260, cx = 150, cy = 130, r = 100, i, j, p, q, s = '';
-    var pts = []; for (i = 0; i < n; i++) pts.push(polar(cx, cy, r, i, n));
-    for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) { p = pts[i]; q = pts[j]; s += '<line x1="' + f(p[0]) + '" y1="' + f(p[1]) + '" x2="' + f(q[0]) + '" y2="' + f(q[1]) + '"/>'; }
-    var nodes = pts.map(function (p, k) { return '<circle cx="' + f(p[0]) + '" cy="' + f(p[1]) + '" r="13"/><text x="' + f(p[0]) + '" y="' + f(p[1] + 5) + '">' + String.fromCharCode(65 + k) + '</text>'; }).join('');
-    document.getElementById('meshSvg').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="mesh-svg" role="img" aria-label="Full mesh of ' + n + ' VNets"><g class="ml">' + s + '</g><g class="mn">' + nodes + '</g></svg>';
-    var hs = '', hp = [cx, cy];
-    var spk = []; for (i = 0; i < n; i++) spk.push(polar(cx, cy, r, i, n));
-    spk.forEach(function (p) { hs += '<line x1="' + f(hp[0]) + '" y1="' + f(hp[1]) + '" x2="' + f(p[0]) + '" y2="' + f(p[1]) + '"/>'; });
-    var hn = spk.map(function (p, k) { return '<circle cx="' + f(p[0]) + '" cy="' + f(p[1]) + '" r="13"/><text x="' + f(p[0]) + '" y="' + f(p[1] + 5) + '">' + String.fromCharCode(65 + k) + '</text>'; }).join('') +
-      '<circle class="hub" cx="' + cx + '" cy="' + cy + '" r="22"/><text x="' + cx + '" y="' + (cy + 5) + '">HUB</text>';
-    document.getElementById('hubSvg').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="mesh-svg" role="img" aria-label="Hub and spoke with ' + n + ' spokes"><g class="ml">' + hs + '</g><g class="mn">' + hn + '</g></svg>';
-    document.getElementById('meshOut').innerHTML = '<b>' + n + '</b> workload VNets → full mesh needs <b class="red">' + (n * (n - 1) / 2) + '</b> peerings · hub-and-spoke needs <b class="green">' + n + '</b> (one per spoke) plus one hub VNet.';
-    document.getElementById('meshNv').textContent = n;
+  /* batch-size explorer: measured ResNet-50 results, Azure, 100 images, median of 3 */
+  var bsBox = document.getElementById('batchLab');
+  if (bsBox) {
+    var BS = {
+      '1':  [24.30, 139.88, 41.15, 7.15, 5.76, 6.65, 'One image per model call. The GPU is mostly waiting for the CPU to hand it the next image — it is only ~6× faster.'],
+      '8':  [25.20, 269.08, 39.69, 3.72, 10.68, 14.82, 'Eight images per call. The CPU is already at its best; the GPU nearly doubles its throughput.'],
+      '16': [20.31, 299.27, 49.23, 3.34, 14.74, 21.09, 'The CPU gets slower per image (cache and memory pressure); the GPU keeps climbing.'],
+      '32': [17.39, 305.92, 57.51, 3.27, 17.59, 24.99, 'The GPU is close to its ceiling for this small model; the CPU is at its slowest. Biggest gap: ~18× end-to-end, ~25× for inference alone.']
+    };
+    var bsCur = '32';
+    function bsRun() {
+      var d = BS[bsCur];
+      var n = parseInt(document.getElementById('bsImages').value, 10);
+      if (!(n > 0)) n = 1000000;
+      function dur(sec) {
+        if (sec < 120) return sec.toFixed(0) + ' s';
+        if (sec < 7200) return (sec / 60).toFixed(0) + ' min';
+        if (sec < 172800) return (sec / 3600).toFixed(1) + ' hours';
+        return (sec / 86400).toFixed(1) + ' days';
+      }
+      var max = 310;
+      document.getElementById('bsOut').innerHTML =
+        '<div class="bs-row"><span class="bs-lab">CPU VM · 8 vCPU</span><span class="bs-track"><span class="bs-bar cpu" style="width:' + (d[0] / max * 100).toFixed(1) + '%"></span></span><b>' + d[0].toFixed(1) + ' img/s</b></div>' +
+        '<div class="bs-row"><span class="bs-lab">GPU VM · Tesla T4</span><span class="bs-track"><span class="bs-bar gpu" style="width:' + (d[1] / max * 100).toFixed(1) + '%"></span></span><b>' + d[1].toFixed(1) + ' img/s</b></div>' +
+        '<p><b class="red">' + d[4].toFixed(1) + '× faster end-to-end</b> · ' + d[5].toFixed(1) + '× for inference only · ' + d[2].toFixed(1) + ' ms vs ' + d[3].toFixed(1) + ' ms per image</p>' +
+        '<p>' + esc(d[6]) + '</p>' +
+        '<p class="mini">' + n.toLocaleString('en-US') + ' images at batch ' + bsCur + ': CPU VM ≈ <b>' + dur(n / d[0]) + '</b> · GPU VM ≈ <b>' + dur(n / d[1]) + '</b></p>';
+      $$('[data-bs]', bsBox).forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-bs') === bsCur ? 'true' : 'false'); });
+    }
+    $$('[data-bs]', bsBox).forEach(function (b) {
+      b.addEventListener('click', function () { bsCur = b.getAttribute('data-bs'); bsRun(); });
+    });
+    document.getElementById('bsImages').addEventListener('input', bsRun);
+    bsRun();
   }
-  if (meshIn) { meshIn.addEventListener('input', drawMesh); drawMesh(); }
+
+
+
 
 
   /* copy buttons */

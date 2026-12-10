@@ -779,8 +779,9 @@ body.present .connector{height:60px}
       </ol>
     </nav>
     <div class="actions">
-      <a class="back-link" href="Azure-VM-Scale-Sets-Golden-Images-Load-Balancer-and-Autoscale.html">← Scale Sets</a>
-      <a class="back-link" href="Lab-Guides/Lab-Spoke-to-Spoke-Traffic-Through-Azure-Firewall-with-UDR.html">Day 6 Lab ↗</a>
+      <a class="back-link" href="05-Azure-VM-Scale-Sets-Golden-Images-Load-Balancer-and-Autoscale.html">← Scale Sets</a>
+      <a class="back-link" href="Lab-Guides/06-Lab-Spoke-to-Spoke-Traffic-Through-Azure-Firewall-with-UDR.html">Day 6 Lab ↗</a>
+      <a class="back-link" href="07-AI-Fundamentals-CPU-vs-GPU-and-Image-Classification-on-Azure.html">Day 7 →</a>
       <button class="btn primary" type="button" id="btnJourney">▶ Play the Story</button>
       <button class="btn warn" type="button" id="btnPresent" aria-pressed="false">⛶ Presentation Mode</button>
     </div>
@@ -1185,7 +1186,7 @@ User      Active  10.2.0.0/16      VirtualAppliance   10.0.10.4      ← our UDR
   <h2 class="sec-title" style="margin-top:.4rem">Hands-on lab guide</h2>
   <p class="lede">Build the hub, two spokes, four peerings, Azure Firewall, two route tables and the policy rules — then prove Spoke1 reaches Nginx on Spoke2 only through the firewall.</p>
   <div class="lab-links">
-    <a class="lab-link" href="Lab-Guides/Lab-Spoke-to-Spoke-Traffic-Through-Azure-Firewall-with-UDR.html"><span class="ll-day">DAY 06 LAB</span><b>Spoke-to-Spoke Traffic Through Azure Firewall with UDRs</b><span>3 RGs → 3 VNets → 3 VMs → 4 peerings → firewall → route tables → rules → curl</span><i>about 90 minutes · the firewall bills hourly</i></a>
+    <a class="lab-link" href="Lab-Guides/06-Lab-Spoke-to-Spoke-Traffic-Through-Azure-Firewall-with-UDR.html"><span class="ll-day">DAY 06 LAB</span><b>Spoke-to-Spoke Traffic Through Azure Firewall with UDRs</b><span>3 RGs → 3 VNets → 3 VMs → 4 peerings → firewall → route tables → rules → curl</span><i>about 90 minutes · the firewall bills hourly</i></a>
   </div>
 </section>
 <div class="connector" aria-hidden="true"></div>
@@ -1214,7 +1215,7 @@ User      Active  10.2.0.0/16      VirtualAppliance   10.0.10.4      ← our UDR
   <div class="closing reveal">
     <blockquote>“Azure VNet peering is non-transitive, so Spoke1 cannot reach Spoke2 through the hub on its own. UDRs send spoke traffic to Azure Firewall, forwarded traffic is allowed on the peerings, and Firewall Policy allows only what's needed — central inspection and control.”</blockquote>
     <p class="sticky" style="font-size:clamp(1.5rem,3.2vw,2rem)">Peering connects · routes decide · the firewall allows.</p>
-    <div><span class="next-box">NEXT → BASTION · NAT GATEWAY · GOVERNANCE <a href="Lab-Guides/Lab-Spoke-to-Spoke-Traffic-Through-Azure-Firewall-with-UDR.html">do the lab first ↗</a></span></div>
+    <div><span class="next-box">NEXT → BASTION · NAT GATEWAY · GOVERNANCE <a href="Lab-Guides/06-Lab-Spoke-to-Spoke-Traffic-Through-Azure-Firewall-with-UDR.html">do the lab first ↗</a></span></div>
   </div>
 </section>
 
@@ -1222,7 +1223,7 @@ User      Active  10.2.0.0/16      VirtualAppliance   10.0.10.4      ← our UDR
 
 <footer>
   <p class="foot-main">Day 06 · Stage 1 Foundations · Azure + AWS DevSecOps | AI Engineering | AIOps | SRE</p>
-  <p class="keys">Shortcuts: <kbd>P</kbd> presentation mode · <kbd>J</kbd> play the story · <kbd>←</kbd>/<kbd>→</kbd> previous/next slide (in presentation) · <kbd>Esc</kbd> close / exit · <a href="Azure-VM-Scale-Sets-Golden-Images-Load-Balancer-and-Autoscale.html">Scale sets notes</a> · <a href="Lab-Guides/Lab-Spoke-to-Spoke-Traffic-Through-Azure-Firewall-with-UDR.html">Day 6 lab</a></p>
+  <p class="keys">Shortcuts: <kbd>P</kbd> presentation mode · <kbd>J</kbd> play the story · <kbd>←</kbd>/<kbd>→</kbd> previous/next slide (in presentation) · <kbd>Esc</kbd> close / exit · <a href="05-Azure-VM-Scale-Sets-Golden-Images-Load-Balancer-and-Autoscale.html">Scale sets notes</a> · <a href="Lab-Guides/06-Lab-Spoke-to-Spoke-Traffic-Through-Azure-Firewall-with-UDR.html">Day 6 lab</a></p>
 </footer>
 
 <div class="present-bar" aria-label="Presentation controls" role="toolbar">

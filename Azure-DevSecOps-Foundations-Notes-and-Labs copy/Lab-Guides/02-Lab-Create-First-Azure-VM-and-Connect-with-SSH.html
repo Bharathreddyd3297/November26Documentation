@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VEDINC · Day 04 Lab — Connect Frontend and Backend VNets with VNet Peering</title>
-<meta name="description" content="Day 04 hands-on lab: build frontend and backend VNets with one VM each, prove they cannot communicate, create a VNet peering, verify status and effective routes, and connect over private IPs — Azure Portal and Azure CLI steps.">
+<title>VEDINC · Day 02 Lab — Create Your First Azure VM and Connect with SSH</title>
+<meta name="description" content="Day 02 hands-on lab: estimate the cost, create a resource group, VNet, subnet and Ubuntu VM in Azure, connect with SSH, verify it and clean up — Azure Portal and Azure CLI steps.">
 <script>document.documentElement.classList.add('js');</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -674,13 +674,6 @@ body.present .connector{height:60px}
 .lab-link i{font-style:normal;font-size:.9rem;color:var(--ink-soft)}
 .lab-step .lede{margin:.4rem 0 .2rem}
 .lab-step .table-wrap{margin:.5rem 0}
-.mesh-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:.6rem}
-@media (max-width:640px){.mesh-grid{grid-template-columns:1fr}}
-.mesh-svg{width:100%;height:auto;display:block;background:var(--white);border:2px dashed var(--ink-soft);border-radius:var(--r2)}
-.mesh-svg .ml line{stroke:var(--blue);stroke-width:2;stroke-linecap:round;opacity:.75}
-.mesh-svg .mn circle{fill:var(--yellow-soft);stroke:var(--ink);stroke-width:2.2}
-.mesh-svg .mn circle.hub{fill:var(--yellow)}
-.mesh-svg text{font-family:var(--hand);font-weight:700;font-size:15px;text-anchor:middle;fill:var(--ink)}
 </style>
 </head>
 <body>
@@ -750,7 +743,7 @@ body.present .connector{height:60px}
   <div class="topbar-inner">
     <div class="brand">
       <span class="brand-mark">VEDINC</span>
-      <span class="brand-tag">Day 04 Lab · Azure + AWS DevSecOps | AI | AIOps | SRE</span>
+      <span class="brand-tag">Day 02 Lab · Azure + AWS DevSecOps | AI | AIOps | SRE</span>
     </div>
     <nav aria-label="Lab progress">
       <ol class="phases" id="phases">
@@ -758,16 +751,14 @@ body.present .connector{height:60px}
         <li class="phase-arrow" aria-hidden="true">→</li>
         <li><button class="phase" type="button" data-goto="build">BUILD</button></li>
         <li class="phase-arrow" aria-hidden="true">→</li>
-        <li><button class="phase" type="button" data-goto="before">BEFORE</button></li>
-        <li class="phase-arrow" aria-hidden="true">→</li>
-        <li><button class="phase" type="button" data-goto="peer">PEER</button></li>
+        <li><button class="phase" type="button" data-goto="connect">CONNECT</button></li>
         <li class="phase-arrow" aria-hidden="true">→</li>
         <li><button class="phase" type="button" data-goto="clean">CLEAN UP</button></li>
       </ol>
     </nav>
     <div class="actions">
-      <a class="back-link" href="Lab-Web-VM-and-Private-DB-VM-Secured-with-NSG.html">← NSG Lab</a>
-      <a class="back-link" href="../Azure-VNet-Peering-and-Hub-and-Spoke.html">Concept notes</a>
+      <a class="back-link" href="../02-Azure-VMs-Pricing-Ports-and-NSG.html">← Concept notes</a>
+      <a class="back-link" href="03-Lab-Web-VM-and-Private-DB-VM-Secured-with-NSG.html">Day 3 Lab →</a>
       <button class="btn primary" type="button" id="btnJourney">▶ Play the Lab Story</button>
       <button class="btn warn" type="button" id="btnPresent" aria-pressed="false">⛶ Presentation Mode</button>
     </div>
@@ -780,235 +771,192 @@ body.present .connector{height:60px}
 <main id="main">
 
 <section class="hero" id="hero" data-slide data-nav="Start">
-  <svg class="doodle hide-sm" style="left:-2%;top:40px;width:74px;--rot:-8deg" aria-hidden="true"><use href="#i-loop" class="rough"/></svg>
-  <svg class="doodle r hide-sm" style="right:0;top:20px;width:66px;--rot:6deg;animation-delay:-2s" aria-hidden="true"><use href="#i-net" class="rough"/></svg>
-  <svg class="doodle k hide-sm" style="left:4%;top:300px;width:64px;--rot:10deg;animation-delay:-4s" aria-hidden="true"><use href="#i-server" class="rough"/></svg>
-  <svg class="doodle hide-sm" style="right:5%;top:280px;width:78px;--rot:-4deg;animation-delay:-1s" aria-hidden="true"><use href="#i-term" class="rough"/></svg>
+  <svg class="doodle hide-sm" style="left:-2%;top:40px;width:74px;--rot:-8deg" aria-hidden="true"><use href="#i-server" class="rough"/></svg>
+  <svg class="doodle r hide-sm" style="right:0;top:20px;width:66px;--rot:6deg;animation-delay:-2s" aria-hidden="true"><use href="#i-term" class="rough"/></svg>
+  <svg class="doodle k hide-sm" style="left:4%;top:300px;width:64px;--rot:10deg;animation-delay:-4s" aria-hidden="true"><use href="#i-net" class="rough"/></svg>
+  <svg class="doodle hide-sm" style="right:5%;top:280px;width:78px;--rot:-4deg;animation-delay:-1s" aria-hidden="true"><use href="#i-calc" class="rough"/></svg>
 
-  <p><span class="day-badge">DAY 04 · LAB GUIDE</span></p>
-  <p class="sec-kicker">Hands-on · about 45 minutes</p>
-  <h1 class="d1">Connect <span class="hl">Frontend &amp; Backend VNets</span> with <span class="scribble red">VNet Peering</span></h1>
-  <p class="sub"><span>Two networks</span> <span>prove they can't talk</span> <span>peer · prove they can</span></p>
-  <p class="support">UHG's security team wants the front end and the back end in <b>separate virtual networks</b>. You will build both, show that the front-end VM <b>cannot</b> reach the back-end VM, connect the networks with <b>VNet peering</b>, and show that it now <b>can</b> — over private IPs only.</p>
+  <p><span class="day-badge">DAY 02 · LAB GUIDE</span></p>
+  <p class="sec-kicker">Hands-on · Architecture 1 · about 45 minutes</p>
+  <h1 class="d1">Create Your First <span class="hl">Azure VM</span> &amp; <span class="scribble red">Connect with SSH</span></h1>
+  <p class="sub"><span>Receive a request</span> <span>price it, build it</span> <span>log in, clean up</span></p>
+  <p class="support">The pediatrics team at <b>United Health Group (UHG)</b> needs a server for the hospital's web front end: <b>2 vCPU, 4 GB RAM, a 30 GB disk and a public IP</b>. You are the cloud engineer who receives that request. In this lab you deliver it the professional way — and then remove it so nothing keeps billing.</p>
   <ul class="stats" aria-label="Lab facts">
-    <li><b>45</b> minutes</li><li><b>13</b> steps</li><li><b>2</b> VNets · <b>2</b> VMs · <b>1</b> peering</li>
+    <li><b>45</b> minutes</li><li><b>9</b> steps</li><li><b>&lt; $0.25</b> if deleted within the hour</li>
   </ul>
   <div class="hero-pipe reveal">
     <div class="board tape">
       <span class="pipe-label">what you will do — click any WHY?</span>
-      <ol class="flow flow--h flow--hero" data-why data-flow="Frontend VNet@net &gt; Backend VNet@net &gt; Address Space@dots &gt; !No Route@alert &gt; *VNet Peering@loop &gt; Effective Routes@sign &gt; Microsoft Backbone@cloud &gt; !Cleanup"></ol>
+      <ol class="flow flow--h flow--hero" data-why data-flow="Naming Convention@tag &gt; Pricing Calculator@calc &gt; Resource Group@blocks &gt; VNet@net &gt; Subnet@dots &gt; *Virtual Machine@server &gt; Public IP@pin &gt; SSH@term &gt; !Cleanup"></ol>
     </div>
   </div>
 </section>
 
-<div class="stage-divider reveal" id="partA" data-phase="prepare" data-nav="A · Prepare" data-slide><span class="sd-num">PART A</span><span class="sd-name">Prepare</span><span class="sd-sec">The plan, the values and the picture</span></div>
+<div class="stage-divider reveal" id="partA" data-phase="prepare" data-nav="A · Prepare" data-slide><span class="sd-num">PART A</span><span class="sd-name">Prepare</span><span class="sd-sec">Know what you'll build before you build it</span></div>
 
 <section class="board wide reveal" id="before" data-slide data-phase="prepare" data-nav="Before You Start">
   <p class="sec-kicker">before you start</p>
   <h2 class="sec-title">What you need</h2>
   <div class="diagram-row">
     <ul class="check">
-      <li>The Day 3 lab done (you can create VMs and hop with SSH)</li>
-      <li>An Azure subscription and <code>portal.azure.com</code></li>
-      <li>A terminal; optional Azure Cloud Shell (Bash) for the CLI column</li>
-      <li>The latest course material: in your course folder run <code>git pull</code></li>
-      <li>Helpful reading: <a href="../Azure-VNet-Peering-and-Hub-and-Spoke.html#peering">what peering is</a> and <a href="../Azure-VNet-Peering-and-Hub-and-Spoke.html#settings">the peering settings</a></li>
+      <li>An Azure subscription (the free account with $200 credit is enough)</li>
+      <li>A browser signed in to <code>portal.azure.com</code></li>
+      <li>A terminal: Mac Terminal, or Windows Command Prompt / PowerShell</li>
+      <li>Optional: Azure Cloud Shell (Bash) for the CLI column</li>
+      <li>Helpful reading: the <a href="../02-Azure-VMs-Pricing-Ports-and-NSG.html#series">VM series</a> and <a href="../02-Azure-VMs-Pricing-Ports-and-NSG.html#billing">what still bills</a> cards</li>
     </ul>
     <div class="sticky warn" style="display:block">COST SAFETY
       <ul class="check" style="font-size:1.2rem">
-        <li>Two small VMs and a public IP bill while they exist</li>
-        <li>Peered traffic is billed per GB (a ping costs nothing noticeable)</li>
-        <li>Step 13 (delete the resource group) is not optional</li>
+        <li>The VM, its disk and its public IP bill every second they exist</li>
+        <li>Do the whole lab in one sitting</li>
+        <li>Step 9 (delete the resource group) is not optional</li>
       </ul>
     </div>
   </div>
   <p class="col-title">Values used in this guide</p>
-  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Item</th><th scope="col">Value</th><th scope="col">Why</th></tr></thead><tbody>
-    <tr><th scope="row">Resource group · region</th><td><code>UHG-RG</code> · Canada Central</td><td>One container; both VNets in one region = regional peering</td></tr>
-    <tr><th scope="row">Frontend VNet</th><td><code>uhg-fe-vnet</code> · 10.0.0.0/16 · subnet <code>fe-subnet</code> 10.0.0.0/24</td><td>The user-facing tier</td></tr>
-    <tr><th scope="row">Backend VNet</th><td><code>uhg-be-vnet</code> · 10.<b>1</b>.0.0/16 · subnet <code>be-subnet</code> 10.1.0.0/24</td><td>Must not overlap the front end, or peering is refused</td></tr>
-    <tr><th scope="row">Front-end VM</th><td><code>UHG-FE-VM01</code> · public IP <b>yes</b> · 10.0.0.4</td><td>Your entry point from the laptop</td></tr>
-    <tr><th scope="row">Back-end VM</th><td><code>UHG-BE-VM01</code> · public IP <b>no</b> · 10.1.0.4</td><td>Reachable only through the peering</td></tr>
-    <tr><th scope="row">Size · image · user</th><td>Standard_B1s (1 vCPU / 1 GB) · Ubuntu 24.04 · <code>devopsuser</code></td><td>Smallest size is enough; if B1s isn't offered, use any 2 vCPU / 4 GB size you're allowed</td></tr>
-    <tr><th scope="row">Peering links</th><td><code>uhg-fe-to-be</code> (on FE) · <code>uhg-be-to-fe</code> (on BE)</td><td>A peering is two links, one per VNet</td></tr>
+  <p class="lede">Replace <b>UHG</b> with your own application wherever you see it — the steps stay the same.</p>
+  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Item</th><th scope="col">Value</th><th scope="col">Why this value</th></tr></thead><tbody>
+    <tr><th scope="row">Resource group</th><td><code>UHG-RG</code></td><td>One container for everything; one delete at the end</td></tr>
+    <tr><th scope="row">Region</th><td>West US</td><td>Closest to the (imaginary) head office in California</td></tr>
+    <tr><th scope="row">Virtual network</th><td><code>uhg-vnet</code> · 10.0.0.0/16</td><td>A private network with 65,536 addresses</td></tr>
+    <tr><th scope="row">Subnet</th><td><code>webapps</code> · 10.0.1.0/24</td><td>A slice for web servers — 251 usable addresses</td></tr>
+    <tr><th scope="row">VM name</th><td><code>USWEBPRPEA001</code></td><td>US · web · production · pediatrics · server 001</td></tr>
+    <tr><th scope="row">Size · image</th><td>Standard_B2s · Ubuntu Server 24.04 LTS</td><td>2 vCPU / 4 GB at low cost; a general web server</td></tr>
+    <tr><th scope="row">Admin user</th><td><code>devopsuser</code> + a strong password</td><td>Password login keeps this first lab simple</td></tr>
   </tbody></table></div>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
-<section class="board wide reveal" id="arch4" data-slide data-phase="prepare" data-nav="★ What You'll Build">
+<section class="board wide reveal" id="arch1" data-slide data-phase="prepare" data-nav="★ What You'll Build">
   <p class="sec-kicker">the target architecture</p>
-  <h2 class="sec-title">What you'll build — <span class="scribble">two VNets, peered</span></h2>
+  <h2 class="sec-title">What you'll build — <span class="scribble">one public web VM</span></h2>
   <p class="lede">Click (or Tab + Enter) any component to see <b>Why? What? How? Example? Interview?</b></p>
   <div class="arch-grid">
     <div class="arch-scroll">
-<svg class="drawing arch" viewBox="0 0 1000 640" role="group" aria-label="Day 4 architecture: a frontend VNet and a backend VNet joined by VNet peering. Each component is a button that shows its details.">
-  <g class="hot" data-hot="user4"><use href="#i-laptop" x="22" y="200" width="88" height="88"/><text x="66" y="308">User / admin</text><text x="66" y="330" class="s" style="font-size:14px">ssh · http</text></g>
-  <g class="hot" data-hot="rg4"><g class="sk"><rect x="150" y="24" width="835" height="596" rx="24" style="fill:rgba(255,216,77,.08)"/></g><text x="176" y="58" class="l">Resource group · UHG-RG · Canada Central</text></g>
-  <g class="hot" data-hot="fevnet"><g class="sk"><rect class="dash" x="180" y="80" width="350" height="420" rx="20" style="fill:rgba(29,78,216,.035)"/></g><text x="200" y="110" class="b l" style="font-size:18px">uhg-fe-vnet · 10.0.0.0/16</text><text x="200" y="132" class="s l" style="font-size:14px">Frontend</text></g>
-  <g class="hot" data-hot="bevnet"><g class="sk"><rect class="dash" x="610" y="80" width="350" height="420" rx="20" style="fill:rgba(29,78,216,.035)"/></g><text x="630" y="110" class="b l" style="font-size:18px">uhg-be-vnet · 10.1.0.0/16</text><text x="630" y="132" class="s l" style="font-size:14px">Backend</text></g>
-  <g class="hot" data-hot="fesub"><g class="sk"><rect class="fw" x="205" y="150" width="300" height="325" rx="14"/></g><text x="222" y="176" class="s l" style="font-size:14px">fe-subnet · 10.0.0.0/24</text></g>
-  <g class="hot" data-hot="besub"><g class="sk"><rect class="fw" x="635" y="150" width="300" height="325" rx="14"/></g><text x="652" y="176" class="s l" style="font-size:14px">be-subnet · 10.1.0.0/24</text></g>
-  <g class="hot" data-hot="fevm"><g class="sk"><rect class="fb" x="240" y="210" width="230" height="100" rx="14"/></g><use href="#i-server" x="252" y="224" width="48" height="48"/><text x="385" y="250" style="font-size:19px">UHG-FE-VM01</text><text x="385" y="276" class="s" style="font-size:14px">10.0.0.4</text></g>
-  <g class="hot" data-hot="pip4"><g class="sk"><rect class="fy" x="240" y="340" width="230" height="46" rx="10"/></g><text x="355" y="369" style="font-size:16px">Public IP — yes (e.g. 20.x.x.x)</text></g>
-  <g class="hot" data-hot="bevm"><g class="sk"><rect class="fr" x="670" y="210" width="230" height="100" rx="14"/></g><use href="#i-server" x="682" y="224" width="48" height="48"/><text x="815" y="250" style="font-size:19px">UHG-BE-VM01</text><text x="815" y="276" class="s" style="font-size:14px">10.1.0.4</text></g>
-  <g class="hot" data-hot="nopip4"><g class="sk"><rect class="fw" x="670" y="340" width="230" height="46" rx="10"/></g><text x="785" y="369" style="font-size:16px">Public IP — none</text></g>
-  <g class="hot" data-hot="peer"><g class="sk"><rect class="fy" x="520" y="232" width="100" height="56" rx="12"/></g><text x="570" y="256" style="font-size:16px">VNet</text><text x="570" y="276" style="font-size:16px">peering</text></g>
-  <g class="hot" data-hot="backbone"><g class="sk"><rect class="fb" x="300" y="530" width="560" height="62" rx="14"/></g><use href="#i-cloud" x="316" y="536" width="52" height="50"/><text x="600" y="568" class="b">Microsoft backbone network</text></g>
-  <g class="sk rough">
-    <path d="M112 240 C 170 250, 190 360, 236 362" marker-end="url(#ah)"/>
-    <path d="M472 260 L 516 260" marker-end="url(#ahb)" style="stroke:#1d4ed8"/><path d="M624 260 L 666 260" marker-end="url(#ahb)" style="stroke:#1d4ed8"/>
-    <path d="M570 290 L 570 526" stroke-dasharray="6 6" style="stroke:#1d4ed8"/>
-  </g>
-  <text x="570" y="210" class="s" style="font-size:13px">private IPs only</text>
+<svg class="drawing arch" viewBox="0 0 1000 560" role="group" aria-label="Day 2 architecture. Each component is a button that shows its details.">
+  <g class="hot" data-hot="laptop"><use href="#i-laptop" x="30" y="200" width="90" height="90"/><text x="75" y="310">Your laptop</text><text x="75" y="332" class="s">ssh devopsuser@IP</text></g>
+  <g class="hot" data-hot="rg"><g class="sk"><rect x="200" y="40" width="770" height="490" rx="24" style="fill:rgba(255,216,77,.08)"/></g><text x="230" y="76" class="l">Resource group · UHG-RG</text></g>
+  <g class="hot" data-hot="vnet"><g class="sk"><rect class="dash" x="240" y="100" width="690" height="400" rx="20" style="fill:rgba(29,78,216,.035)"/></g><text x="264" y="130" class="b l">VNet · uhg-vnet · 10.0.0.0/16 · West US</text></g>
+  <g class="hot" data-hot="subnet"><g class="sk"><rect class="fw" x="290" y="160" width="330" height="310" rx="16"/></g><text x="310" y="190" class="s l">Subnet · webapps · 10.0.1.0/24</text></g>
+  <g class="hot" data-hot="vm"><g class="sk"><rect class="fb" x="340" y="250" width="230" height="110" rx="14"/></g><use href="#i-server" x="356" y="262" width="54" height="54"/><text x="490" y="290" style="font-size:19px">USWEBPRPEA001</text><text x="490" y="316" class="s">B2s · Ubuntu · 10.0.1.4</text><text x="455" y="346" class="s">OS disk 30 GB</text></g>
+  <g class="hot" data-hot="pip"><g class="sk"><rect class="fy" x="300" y="390" width="140" height="56" rx="12"/></g><text x="370" y="416" style="font-size:18px">Public IP</text><text x="370" y="436" class="s" style="font-size:14px">static · Standard</text></g>
+  <g class="hot" data-hot="nsga"><use href="#i-shield" x="452" y="392" width="44" height="44"/><text x="502" y="412" class="r l" style="font-size:16px">NSG on NIC</text><text x="502" y="432" class="s l" style="font-size:13px">SSH 22 · prio 300</text></g>
+  <g class="hot" data-hot="calc"><g class="sk"><rect class="fw" x="680" y="180" width="220" height="100" rx="14"/></g><use href="#i-calc" x="692" y="196" width="50" height="50"/><text x="820" y="216" style="font-size:18px">Estimate</text><text x="820" y="240" class="s" style="font-size:15px">≈ $36.72 / month</text><text x="820" y="262" class="s" style="font-size:14px">approved by email</text></g>
+  <g class="hot" data-hot="tagsA"><g class="sk"><rect class="fy" x="680" y="320" width="220" height="110" rx="14"/></g><text x="790" y="350" style="font-size:18px">Name + tags</text><text x="790" y="376" class="s" style="font-size:14px">US · WEB · PR · PEA · 001</text><text x="790" y="398" class="s" style="font-size:14px">owner · cost-center · env</text></g>
+  <g class="sk rough"><path d="M122 244 C 200 240, 250 420, 296 418" marker-end="url(#ah)"/><path d="M420 388 L 430 364" marker-end="url(#ah)"/></g>
+  <text x="128" y="380" class="s l" style="font-size:14px">SSH · TCP 22</text>
 </svg></div>
-    <aside class="info-panel" aria-live="polite"><p class="hint">👆 Pick a component in the diagram above.</p><p class="mini">Follow the path: laptop → front-end public IP → UHG-FE-VM01 → <b>peering</b> → UHG-BE-VM01 at 10.1.0.4.</p></aside>
+    <aside class="info-panel" id="archInfo1" aria-live="polite"><p class="hint">👆 Pick a component in the diagram above.</p><p class="mini">Start with the <b>Resource group</b>, then follow the build order: RG → VNet → Subnet → VM → Public IP → NSG.</p></aside>
   </div>
-
 </section>
 <div class="connector" aria-hidden="true"></div>
 
-<div class="stage-divider reveal" id="partB" data-phase="build" data-nav="B · Build" data-slide><span class="sd-num">PART B</span><span class="sd-name">Build Two Separate Networks</span><span class="sd-sec">RG → two VNets → two VMs</span></div>
+<section class="board wide reveal" id="stepsA" data-slide data-phase="prepare" data-nav="Steps 1–2">
+  <p class="sec-kicker">part A · steps 1–2</p>
+  <h2 class="sec-title">Name it and price it — <span class="scribble">before you create it</span></h2>
+<div class="lab-step"><h4><span class="n">1</span>Choose the name</h4>
+  <p class="lede">A professional never creates “test-vm-1”. Build the name from your organisation's naming convention so anyone can tell what the server is.</p>
+  <div class="lab-cols"><div><h5>Do this</h5><ul><li>Write down: location (2) · workload type (3) · environment (2) · department (3) · number (3).</li><li>UHG example: <code>US</code> + <code>WEB</code> + <code>PR</code> + <code>PEA</code> + <code>001</code> = <code>USWEBPRPEA001</code>.</li><li>Try the <a href="../02-Azure-VMs-Pricing-Ports-and-NSG.html#naming">name builder</a> in the notes.</li></ul></div></div>
+  <p class="expect"><b>Checkpoint:</b> you can explain every character of your VM's name.</p></div>
+<div class="lab-step"><h4><span class="n">2</span>Estimate the monthly cost</h4>
+  <p class="lede">Nobody approves a VM without a number. In a real job you would mail this estimate to the business owner and application owner and wait for their approval.</p>
+  <div class="lab-cols"><div><h5>Azure Pricing Calculator</h5><ul><li>Search “Azure pricing calculator” → Products → <b>Virtual Machines</b> → Add to estimate.</li><li>Region West US · OS Linux · Ubuntu · Tier Standard · Category: All · Series B · <b>B2s</b> (2 vCPU, 4 GB) · 1 VM · 730 hours · Pay as you go.</li><li>Managed disks: 1 × 32 GiB (the smallest size covering 30 GB).</li><li>Add <b>IP Addresses</b> → 1 static public IPv4.</li><li>Change hours to <b>1</b> to see what this lab really costs you.</li></ul></div></div>
+  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Line item</th><th scope="col">Approx. per month (730 hours)</th></tr></thead><tbody>
+    <tr><th scope="row">B2s Linux VM</th><td>≈ $32.56</td></tr><tr><th scope="row">32 GiB managed disk</th><td>≈ $1.54</td></tr><tr><th scope="row">Static public IP</th><td>≈ $2–4</td></tr><tr><th scope="row">VNet + subnet</th><td>free</td></tr><tr><th scope="row">Total</th><td><b class="red">≈ $37 a month · ≈ $0.05 an hour</b></td></tr>
+  </tbody></table></div>
+  <p class="expect"><b>Checkpoint:</b> a screenshot of your estimate. Prices change and vary by region — your numbers may differ slightly.</p></div>
+</section>
+<div class="connector" aria-hidden="true"></div>
 
-<section class="board wide reveal" id="stepsB" data-slide data-phase="build" data-nav="Steps 1–6">
-  <p class="sec-kicker">part B · steps 1–6</p>
-  <h2 class="sec-title">Build the <span class="scribble">two islands</span></h2>
-  <p class="mini">Portal steps and the equivalent Azure CLI (Cloud Shell → Bash). If Cloud Shell restarts, re-run the variables in step 1.</p>
-<div class="lab-step"><h4><span class="n">1</span>Create the resource group</h4>
-  <p class="lede">One container for both networks, both VMs and the peering — so one delete cleans up everything.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Resource groups → Create → <code>UHG-RG</code> · Canada Central → Review + create.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>RG=UHG-RG
-LOC=canadacentral
-SIZE=Standard_B1s        # change if B1s isn't offered to you
-az group create -n $RG -l $LOC</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> UHG-RG exists.</p></div>
-<div class="lab-step"><h4><span class="n">2</span>Create the frontend VNet</h4>
-  <p class="lede">The front end gets its own network: 10.0.0.0/16 with one /24 subnet.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Virtual networks → Create → RG <code>UHG-RG</code> · name <code>uhg-fe-vnet</code> · Canada Central.</li><li>IP addresses: 10.0.0.0/16 → edit the default subnet → name <code>fe-subnet</code>, 10.0.0.0/24 → Save → Review + create.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az network vnet create -g $RG -n uhg-fe-vnet -l $LOC \
+<div class="stage-divider reveal" id="partB" data-phase="build" data-nav="B · Build" data-slide><span class="sd-num">PART B</span><span class="sd-name">Build</span><span class="sd-sec">Resource group → VNet → subnet → VM, in that order</span></div>
+
+<section class="board wide reveal" id="stepsB" data-slide data-phase="build" data-nav="Steps 3–6">
+  <p class="sec-kicker">part B · steps 3–6</p>
+  <h2 class="sec-title">Build it <span class="scribble">in the right order</span></h2>
+  <p class="mini">Each step shows the Azure Portal way and the same thing in Azure CLI (Cloud Shell → Bash). Use either. Image aliases such as <code>Ubuntu2404</code> change over time — list them with <code>az vm image list -o table</code>.</p>
+<div class="lab-step"><h4><span class="n">3</span>Create the resource group</h4>
+  <p class="lede">The resource group is a logical folder for everything in this lab. Its region only stores metadata — the resources inside can live elsewhere.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Search <b>Resource groups</b> → <b>Create</b>.</li><li>Subscription: yours · Resource group: <code>UHG-RG</code> · Region: any.</li><li>Tags (optional): <code>app=uhg</code>, <code>env=prod</code> → Review + create → Create.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>RG=UHG-RG
+LOC=westus
+az group create --name $RG --location $LOC --tags app=uhg env=prod requested-by=pediatrics</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> UHG-RG appears under Resource groups (<code>"provisioningState": "Succeeded"</code> in the CLI).</p></div>
+<div class="lab-step"><h4><span class="n">4</span>Create the virtual network and subnet</h4>
+  <p class="lede">Create the network <b>before</b> the VM, so the VM drops into a network you designed instead of one the wizard invents.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Search <b>Virtual networks</b> → <b>Create</b>.</li><li>Basics: RG <code>UHG-RG</code> · Name <code>uhg-vnet</code> · Region <b>West US</b>.</li><li>Security tab: leave everything off.</li><li>IP addresses: keep 10.0.0.0/16 → edit the <i>default</i> subnet → Name <code>webapps</code> · Starting address <code>10.0.1.0</code> · Size <code>/24</code> → Save.</li><li>Review + create → Create.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az network vnet create -g $RG -n uhg-vnet --location $LOC \
   --address-prefixes 10.0.0.0/16 \
-  --subnet-name fe-subnet --subnet-prefixes 10.0.0.0/24</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> uhg-fe-vnet with fe-subnet 10.0.0.0/24.</p></div>
-<div class="lab-step"><h4><span class="n">3</span>Create the backend VNet — a different range</h4>
-  <p class="lede">10.<b>1</b>.0.0/16 — not 10.0.0.0/16. Overlapping ranges can never be peered.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Virtual networks → Create → <code>uhg-be-vnet</code> · Canada Central.</li><li>IP addresses: delete the suggested range, add <b>10.1.0.0/16</b> → subnet <code>be-subnet</code> 10.1.0.0/24 → Review + create.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az network vnet create -g $RG -n uhg-be-vnet -l $LOC \
-  --address-prefixes 10.1.0.0/16 \
-  --subnet-name be-subnet --subnet-prefixes 10.1.0.0/24</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> two VNets in UHG-RG: 10.0.0.0/16 and 10.1.0.0/16.</p></div>
-<div class="lab-step"><h4><span class="n">4</span>Create the front-end VM (public)</h4>
-  <p class="lede">The entry point: it gets a public IP so you can SSH in from your laptop.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Virtual machines → Create → <code>UHG-RG</code> · <code>UHG-FE-VM01</code> · Canada Central · No infrastructure redundancy · Standard · Ubuntu 24.04 · size <b>B1s</b> · Password, <code>devopsuser</code> · allow <b>SSH (22)</b>.</li><li>Networking: <code>uhg-fe-vnet</code> / <code>fe-subnet</code> · Public IP: new → Review + create.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az vm create -g $RG -n UHG-FE-VM01 -l $LOC \
-  --image Ubuntu2404 --size $SIZE \
-  --vnet-name uhg-fe-vnet --subnet fe-subnet \
+  --subnet-name webapps --subnet-prefixes 10.0.1.0/24</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> uhg-vnet → Subnets shows <code>webapps 10.0.1.0/24</code> with 251 available addresses. A <code>NetworkWatcherRG</code> may also appear — it is created automatically and is free.</p></div>
+<div class="lab-step"><h4><span class="n">5</span>Create the virtual machine</h4>
+  <p class="lede">Now the VM itself. Every field below has a reason — the <a href="../02-Azure-VMs-Pricing-Ports-and-NSG.html#basics">Basics-tab card</a> in the notes explains them.</p>
+  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Tab</th><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody>
+    <tr><th scope="row">Basics</th><td>Resource group · name</td><td><code>UHG-RG</code> · <code>USWEBPRPEA001</code></td></tr>
+    <tr><th scope="row">Basics</th><td>Region</td><td><b>West US</b> — must match the VNet, or the VNet won't appear later</td></tr>
+    <tr><th scope="row">Basics</th><td>Availability options · Security type</td><td>No infrastructure redundancy required · Standard</td></tr>
+    <tr><th scope="row">Basics</th><td>Image · architecture</td><td>Ubuntu Server 24.04 LTS · x64</td></tr>
+    <tr><th scope="row">Basics</th><td>Size</td><td>See all sizes → <b>Standard_B2s</b> (or any 2 vCPU / 4 GB size you are allowed)</td></tr>
+    <tr><th scope="row">Basics</th><td>Authentication</td><td>Password · username <code>devopsuser</code> · a strong password you will remember</td></tr>
+    <tr><th scope="row">Basics</th><td>Inbound ports</td><td>Allow selected ports → <b>SSH (22)</b></td></tr>
+    <tr><th scope="row">Disks</th><td>OS disk</td><td>Leave the default (30 GB); tick <b>Delete with VM</b></td></tr>
+    <tr><th scope="row">Networking</th><td>VNet · subnet · public IP</td><td><code>uhg-vnet</code> · <code>webapps</code> · (new) public IP · tick <b>Delete public IP and NIC when VM is deleted</b></td></tr>
+    <tr><th scope="row">Management → Tags</th><td>—</td><td>Leave defaults · optional tags: owner, cost-center, environment</td></tr>
+    <tr><th scope="row">Review + create</th><td>—</td><td>Check the price per hour shown → <b>Create</b> (1–2 minutes)</td></tr>
+  </tbody></table></div>
+  <div class="lab-cols"><div><h5>Azure CLI (same VM)</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az vm create -g $RG -n USWEBPRPEA001 --location $LOC \
+  --image Ubuntu2404 --size Standard_B2s \
+  --vnet-name uhg-vnet --subnet webapps \
   --public-ip-sku Standard \
-  --authentication-type password --admin-username devopsuser \
-  --admin-password '&lt;a-strong-password&gt;'</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> a public IP and private IP 10.0.0.4.</p></div>
-<div class="lab-step"><h4><span class="n">5</span>Create the back-end VM (private)</h4>
-  <p class="lede">No public IP — the only difference that makes a VM private. It must join the <b>backend</b> VNet.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Create → <code>UHG-BE-VM01</code> · same settings as step 4, but public inbound ports: <b>None</b>.</li><li>Networking: <b><code>uhg-be-vnet</code></b> / <code>be-subnet</code> · Public IP: <b>None</b>.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az vm create -g $RG -n UHG-BE-VM01 -l $LOC \
-  --image Ubuntu2404 --size $SIZE \
-  --vnet-name uhg-be-vnet --subnet be-subnet \
-  --public-ip-address "" \
-  --authentication-type password --admin-username devopsuser \
-  --admin-password '&lt;a-strong-password&gt;'</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> private IP 10.1.0.4, no public IP.</p></div>
-<div class="lab-step"><h4><span class="n">6</span>Verify, and pin the back end's IP</h4>
-  <p class="lede">The front end will call the back end by IP, so make sure that IP never changes.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Virtual machines (filter UHG-RG): FE has a public IP, BE doesn't.</li><li>UHG-BE-VM01 → Networking → NIC → <b>IP configurations</b> → ipconfig1 → Allocation <b>Static</b> (10.1.0.4) → Save.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az vm list-ip-addresses -g $RG -o table
-az network nic ip-config update -g $RG --nic-name UHG-BE-VM01VMNic \
-  -n ipconfigUHG-BE-VM01 --private-ip-address 10.1.0.4
-# setting an explicit private IP makes the allocation Static
-# (NIC / ipconfig names: az network nic list -g $RG -o table)</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> FE 10.0.0.4 + public IP · BE 10.1.0.4 (static), no public IP.</p></div>
-</section>
-<div class="connector" aria-hidden="true"></div>
-
-<div class="stage-divider reveal" id="partC" data-phase="before" data-nav="C · Before Peering" data-slide><span class="sd-num">PART C</span><span class="sd-name">Prove They Can't Talk</span><span class="sd-sec">Always capture the “before” — it makes the fix obvious</span></div>
-
-<section class="board wide reveal" id="stepsC" data-slide data-phase="before" data-nav="Steps 7–8">
-  <p class="sec-kicker">part C · steps 7–8</p>
-  <h2 class="sec-title">Two islands — <span class="scribble red">no route</span></h2>
-<div class="lab-step"><h4><span class="n">7</span>From the front end, try to reach the back end</h4>
-  <p class="lede">The two VNets have no route between them, so every attempt times out.</p>
-  <div class="code"><div class="code-top"><span>terminal → UHG-FE-VM01</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>ssh devopsuser@&lt;fe-public-ip&gt;
-ping -c 4 10.1.0.4
-# 4 packets transmitted, 0 received, 100% packet loss
-ssh -o ConnectTimeout=10 devopsuser@10.1.0.4
-# ssh: connect to host 10.1.0.4 port 22: Connection timed out</code></pre></div>
-  <p class="expect"><b>Checkpoint:</b> 100% packet loss and an SSH timeout. Screenshot it — this is your “before”. Stay logged in to the FE VM.</p></div>
-<div class="lab-step"><h4><span class="n">8</span>Look at the front end's effective routes</h4>
-  <p class="lede">Routes explain <i>why</i> it fails: the VNet only knows its own range; other private ranges go nowhere.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>UHG-FE-VM01 → Networking → click the NIC → <b>Effective routes</b> (under Help / Support + troubleshooting).</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az network nic show-effective-route-table -g $RG \
-  -n UHG-FE-VM01VMNic -o table</code></pre></div></div></div>
-  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Address prefix</th><th scope="col">Next hop type</th><th scope="col">Meaning</th></tr></thead><tbody>
-    <tr><th scope="row">10.0.0.0/16</th><td>Virtual network</td><td>Its own VNet — reachable</td></tr>
-    <tr><th scope="row">0.0.0.0/0</th><td>Internet</td><td>Everything else on the internet</td></tr>
-    <tr><th scope="row">10.0.0.0/8 (and other private ranges)</th><td><b class="red">None</b></td><td>Dropped — this is where 10.1.0.4 ends up</td></tr>
-  </tbody></table></div>
-  <p class="expect"><b>Checkpoint:</b> no route for 10.1.0.0/16.</p></div>
-</section>
-<div class="connector" aria-hidden="true"></div>
-
-<div class="stage-divider reveal" id="partD" data-phase="peer" data-nav="D · Peer" data-slide><span class="sd-num">PART D</span><span class="sd-name">Peer the VNets and Prove It</span><span class="sd-sec">One link, both directions, private IPs</span></div>
-
-<section class="board wide reveal" id="stepsD" data-slide data-phase="peer" data-nav="Steps 9–12">
-  <p class="sec-kicker">part D · steps 9–12</p>
-  <h2 class="sec-title">Build the <span class="scribble">bridge</span></h2>
-<div class="lab-step"><h4><span class="n">9</span>Create the peering</h4>
-  <p class="lede">From the frontend VNet, peer to the backend VNet. The portal creates both links (FE→BE and BE→FE) in one go.</p>
-  <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Field (uhg-fe-vnet → Peerings → + Add)</th><th scope="col">Value</th></tr></thead><tbody>
-    <tr><th scope="row">Remote: peering link name</th><td><code>uhg-be-to-fe</code></td></tr>
-    <tr><th scope="row">Remote: subscription · virtual network</th><td>yours · <code>uhg-be-vnet</code> (leave “I know my resource ID” off)</td></tr>
-    <tr><th scope="row">Allow ‘uhg-be-vnet’ to access ‘uhg-fe-vnet’</th><td><b class="green">On</b></td></tr>
-    <tr><th scope="row">Allow ‘uhg-be-vnet’ to receive forwarded traffic from ‘uhg-fe-vnet’</th><td>Off (only needed with a firewall/NVA in the path)</td></tr>
-    <tr><th scope="row">Gateway transit / use remote gateways</th><td>Off (hub-and-spoke topics)</td></tr>
-    <tr><th scope="row">Local: peering link name</th><td><code>uhg-fe-to-be</code></td></tr>
-    <tr><th scope="row">Allow ‘uhg-fe-vnet’ to access ‘uhg-be-vnet’</th><td><b class="green">On</b> · leave the other local switches off</td></tr>
-  </tbody></table></div>
-  <div class="lab-cols"><div><h5>Azure CLI — two links, one per VNet</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az network vnet peering create -g $RG -n uhg-fe-to-be \
-  --vnet-name uhg-fe-vnet --remote-vnet uhg-be-vnet --allow-vnet-access
-az network vnet peering create -g $RG -n uhg-be-to-fe \
-  --vnet-name uhg-be-vnet --remote-vnet uhg-fe-vnet --allow-vnet-access</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> the deployment completes in under a minute. With the CLI, the first link shows <i>Initiated</i> until the second exists.</p></div>
-<div class="lab-step"><h4><span class="n">10</span>Check the status and the new route</h4>
-  <p class="lede">Two pieces of proof: the peering says Connected, and the NIC now has a route to the other VNet.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>uhg-fe-vnet → Peerings: <b>Connected</b> · <b>Fully synchronized</b>. Same on uhg-be-vnet.</li><li>UHG-FE-VM01's NIC → Effective routes: a new row <b>10.1.0.0/16 → VNetPeering</b>.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az network vnet peering list -g $RG --vnet-name uhg-fe-vnet \
-  --query "[].{name:name, state:peeringState, sync:peeringSyncLevel}" -o table
-az network nic show-effective-route-table -g $RG \
-  -n UHG-FE-VM01VMNic -o table | grep -i peering</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> <code>Connected</code> / <code>FullyInSync</code> and a <code>VNetPeering</code> route. No route tables were edited — Azure added it (in AWS you would add it yourself).</p></div>
-<div class="lab-step"><h4><span class="n">11</span>Ping and SSH across the peering</h4>
-  <p class="lede">The exact commands that failed in step 7 now work — over private IPs only, on the Microsoft backbone.</p>
-  <div class="code"><div class="code-top"><span>on UHG-FE-VM01</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>ping -c 4 10.1.0.4               # 4 received, 0% packet loss
-ssh devopsuser@10.1.0.4          # hop 2 → password prompt
-hostname                         # UHG-BE-VM01
-ip -4 addr show eth0 | grep inet # 10.1.0.4
-exit</code></pre></div>
-  <p class="expect"><b>Checkpoint:</b> laptop → FE VM → BE VM in two hops. Screenshot it — this is your “after”.</p></div>
-<div class="lab-step"><h4><span class="n">12</span>Optional challenge — prove peering is not transitive</h4>
-  <p class="lede">Add a database VNet that is peered <b>only</b> with the back end. Can the front end reach it?</p>
-  <div class="lab-cols"><div><h5>What to build</h5><ul><li>VNet <code>uhg-db-vnet</code> 10.2.0.0/16, subnet <code>db-subnet</code> 10.2.0.0/24, VM <code>UHG-DB-VM01</code> (no public IP).</li><li>Peer uhg-db-vnet ↔ uhg-be-vnet only.</li><li>From BE: <code>ping 10.2.0.4</code> works. From FE: <code>ping 10.2.0.4</code> fails.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az network vnet create -g $RG -n uhg-db-vnet -l $LOC \
-  --address-prefixes 10.2.0.0/16 --subnet-name db-subnet --subnet-prefixes 10.2.0.0/24
-az vm create -g $RG -n UHG-DB-VM01 -l $LOC --image Ubuntu2404 --size $SIZE \
-  --vnet-name uhg-db-vnet --subnet db-subnet --public-ip-address "" \
-  --authentication-type password --admin-username devopsuser \
+  --authentication-type password \
+  --admin-username devopsuser \
   --admin-password '&lt;a-strong-password&gt;'
-az network vnet peering create -g $RG -n uhg-db-to-be \
-  --vnet-name uhg-db-vnet --remote-vnet uhg-be-vnet --allow-vnet-access
-az network vnet peering create -g $RG -n uhg-be-to-db \
-  --vnet-name uhg-be-vnet --remote-vnet uhg-db-vnet --allow-vnet-access</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> BE reaches DB, FE doesn't — A↔B and B↔C does not give A↔C. Fix options: peer FE↔DB directly, or route through a hub (later chapter).</p></div>
+# Linux VMs created this way get an NSG on the NIC that allows SSH (22)</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> “Your deployment is complete” → <b>Go to resource</b>.</p></div>
+<div class="lab-step"><h4><span class="n">6</span>Verify what Azure created</h4>
+  <p class="lede">One “VM” is really several resources. Look at each before you connect — this is how you debug later.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>VM <b>Overview</b>: status <i>Running</i>, a <b>public IP address</b>, private IP <b>10.0.1.4</b>.</li><li>Why .4? Azure reserves .0, .1, .2, .3 and .255 in every subnet.</li><li><b>Networking / Network settings</b>: an inbound rule allowing port 22 (priority 300).</li><li>UHG-RG now holds: VM, OS disk, NIC, public IP, NSG, VNet.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az vm show -d -g $RG -n USWEBPRPEA001 \
+  --query "{state:powerState, privateIp:privateIps, publicIp:publicIps}" -o table
+az resource list -g $RG --query "[].{type:type, name:name}" -o table</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> VM running, a public IP, private IP 10.0.1.4, six resources in the group.</p></div>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
-<div class="stage-divider reveal" id="partE" data-phase="clean" data-nav="E · Clean Up" data-slide><span class="sd-num">PART E</span><span class="sd-name">Clean Up &amp; Check</span><span class="sd-sec">Leave nothing running, nothing billing</span></div>
+<div class="stage-divider reveal" id="partC" data-phase="connect" data-nav="C · Connect" data-slide><span class="sd-num">PART C</span><span class="sd-name">Connect</span><span class="sd-sec">From your laptop to a server in Azure</span></div>
 
-<section class="board wide reveal" id="stepsE" data-slide data-phase="clean" data-nav="Step 13">
-  <p class="sec-kicker">part E · step 13</p>
+<section class="board wide reveal" id="stepsC" data-slide data-phase="connect" data-nav="Steps 7–8">
+  <p class="sec-kicker">part C · steps 7–8</p>
+  <h2 class="sec-title">Log in <span class="scribble">and look around</span></h2>
+<div class="lab-step"><h4><span class="n">7</span>Connect with SSH</h4>
+  <p class="lede">SSH is an encrypted remote login on port 22. The NSG allows 22, the VM has a public IP — so your laptop can reach it across the internet.</p>
+  <div class="lab-cols"><div><h5>Your laptop</h5><ul><li>Copy the <b>Public IP address</b> from the VM's Overview page.</li><li>Open Terminal (Mac) or Command Prompt / PowerShell (Windows) — no PuTTY needed.</li></ul></div><div><h5>Command</h5><div class="code"><div class="code-top"><span>terminal</span><button class="copy-btn" type="button" aria-label="Copy code">copy</button></div><pre><code>ssh devopsuser@&lt;public-ip&gt;
+# "Are you sure you want to continue connecting (yes/no)?"  → yes
+# password: the one you set (nothing appears while you type — that is normal)</code></pre></div></div></div>
+  <p class="expect"><b>Checkpoint:</b> the prompt changes to <code>devopsuser@USWEBPRPEA001:~$</code>. <b>Take the screenshot</b> — it's your submission.</p></div>
+<div class="lab-step"><h4><span class="n">8</span>Look around the server</h4>
+  <p class="lede">Confirm the VM is exactly what the request asked for — the same CPU, RAM, disk and network the ticket described.</p>
+  <div class="code"><div class="code-top"><span>bash (on the VM)</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>hostname                      # USWEBPRPEA001
+whoami                        # devopsuser
+nproc                         # 2   → 2 vCPU
+free -h                       # ~3.8Gi total → 4 GB RAM
+df -h /                       # ~29G → the 30 GB OS disk
+ip -4 addr show eth0          # inet 10.0.1.4/24 → the private IP
+curl -s ifconfig.me; echo     # the VM's public IP, as the internet sees it
+sudo su -                     # become root (like "Run as administrator")
+whoami                        # root
+exit                          # back to devopsuser
+exit                          # leave the VM</code></pre></div>
+  <p class="expect"><b>Checkpoint:</b> 2 CPUs, about 4 GB RAM, about 30 GB disk, private IP 10.0.1.4 — the request is delivered.</p></div>
+</section>
+<div class="connector" aria-hidden="true"></div>
+
+<div class="stage-divider reveal" id="partD" data-phase="clean" data-nav="D · Clean Up" data-slide><span class="sd-num">PART D</span><span class="sd-name">Clean Up &amp; Check</span><span class="sd-sec">Leave nothing running, nothing billing</span></div>
+
+<section class="board wide reveal" id="stepsD" data-slide data-phase="clean" data-nav="Step 9">
+  <p class="sec-kicker">part D · step 9</p>
   <h2 class="sec-title">Delete the <span class="scribble red">resource group</span></h2>
-<div class="lab-step"><h4><span class="n">13</span>Delete everything in one go</h4>
-  <p class="lede">VNets, peerings, VMs, disks, NICs and the public IP all go with the resource group.</p>
-  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Resource groups → <b>UHG-RG</b> → Delete resource group → type the name → Delete.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az group delete --name $RG --yes --no-wait
+<div class="lab-step"><h4><span class="n">9</span>Delete everything in one go</h4>
+  <p class="lede">Delete the resource group, never resource by resource — one action removes the VM, disk, NIC, public IP, NSG and VNet. Stopping the VM is not enough: disks and the public IP keep billing.</p>
+  <div class="lab-cols"><div><h5>Azure Portal</h5><ul><li>Resource groups → <b>UHG-RG</b> → <b>Delete resource group</b>.</li><li>Type <code>UHG-RG</code> to confirm → Delete. Watch the bell icon until it says it's deleted.</li><li><code>NetworkWatcherRG</code> can stay — it costs nothing.</li></ul></div><div><h5>Azure CLI</h5><div class="code"><div class="code-top"><span>bash</span><button class="copy-btn" type="button" aria-label="Copy bash code">copy</button></div><pre><code>az group delete --name $RG --yes --no-wait
 az group exists --name $RG      # repeat until it prints false</code></pre></div></div></div>
-  <p class="expect"><b>Checkpoint:</b> <code>false</code>.</p></div>
+  <p class="expect"><b>Checkpoint:</b> UHG-RG is gone (<code>false</code>). Tip for personal practice accounts only: an AI browser assistant can delete and monitor resource groups for you — never point a personal AI tool at an organisation's subscription.</p></div>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
@@ -1016,30 +964,28 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
   <p class="sec-kicker">if something goes wrong</p>
   <h2 class="sec-title">Troubleshooting</h2>
   <div class="table-wrap"><table class="sk-table"><thead><tr><th scope="col">Symptom</th><th scope="col">Likely cause</th><th scope="col">Fix</th></tr></thead><tbody>
-    <tr><th scope="row">Peering create fails: address space overlaps</th><td>Both VNets use 10.0.0.0/16</td><td>Delete the backend VNet and recreate it with 10.1.0.0/16 (a VNet with VMs can't simply be re-addressed)</td></tr>
-    <tr><th scope="row">Peering stuck at <i>Initiated</i></th><td>Only one link exists (CLI/Terraform)</td><td>Create the reverse link on the other VNet</td></tr>
-    <tr><th scope="row">Peering shows <i>Disconnected</i></th><td>One side was deleted</td><td>Delete the remaining link and create the peering again</td></tr>
-    <tr><th scope="row">Connected, but ping still fails</th><td>“Allow access” is off on one link, an NSG denies it, or the BE VM isn't running</td><td>Check both links' access switch, NSG effective rules, and VM status; give it a minute</td></tr>
-    <tr><th scope="row">Ping fails but SSH works</th><td>ICMP blocked by an NSG rule or the OS firewall</td><td>Peering is fine — ping is just one test; check the rule set</td></tr>
-    <tr><th scope="row">Laptop can't SSH to 10.1.0.4</th><td>Expected — private IP, no public IP</td><td>Hop through UHG-FE-VM01</td></tr>
-    <tr><th scope="row">The other VNet isn't in the peering dropdown</th><td>Different subscription filter, or no permission on it</td><td>Choose the right subscription, or use “I know my resource ID”</td></tr>
-    <tr><th scope="row">B1s / B-series not available</th><td>Size not offered to your subscription or region</td><td>Set <code>SIZE</code> to a D-series v5/v6 or Bsv2 2 vCPU size; or request quota (Subscription → Usage + quotas)</td></tr>
-    <tr><th scope="row">Forgot the VM password</th><td>—</td><td>VM → Help → Reset password</td></tr>
+    <tr><th scope="row">Size greyed out / “not available”</th><td>Free-trial quota, or the size isn't offered to your subscription in that region</td><td>Pick another 2 vCPU / 4 GB size or region, or request a quota increase (Quotas). Production teams raise a support case.</td></tr>
+    <tr><th scope="row"><code>uhg-vnet</code> missing in the VM's Networking tab</th><td>The VM's region differs from the VNet's (or a different subscription)</td><td>Go back to Basics and set Region to West US</td></tr>
+    <tr><th scope="row">VNet missing from the Virtual networks list</th><td>The portal's subscription filter shows only one subscription</td><td>Subscription filter → select all</td></tr>
+    <tr><th scope="row"><code>ssh</code> times out</th><td>VM stopped, wrong IP, or no rule for port 22</td><td>Overview: Running + public IP; Network settings: allow 22</td></tr>
+    <tr><th scope="row"><code>Permission denied</code></th><td>Wrong username or password</td><td>User is <code>devopsuser</code>; reset via VM → Help → Reset password</td></tr>
+    <tr><th scope="row">“REMOTE HOST IDENTIFICATION HAS CHANGED”</th><td>A new VM reused an IP you connected to before</td><td><code>ssh-keygen -R &lt;public-ip&gt;</code>, then connect again</td></tr>
+    <tr><th scope="row">Account sign-up blocked (“unusual activity”)</th><td>Microsoft's fraud checks</td><td>Try a fresh email and browser later, or ask in the doubt-clearing session</td></tr>
   </tbody></table></div>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
 <section class="stage stage--project wide reveal" id="submit" data-slide data-phase="clean" data-nav="Submit">
   <span class="stamp proj-stamp">SUBMIT</span>
-  <h2 class="sec-title" style="margin-top:.4rem">What to hand in (post in the group)</h2>
+  <h2 class="sec-title" style="margin-top:.4rem">What to hand in</h2>
   <ol class="steps">
-    <li>Your own drawing of the architecture: RG, two VNets with their ranges, two VMs, the peering.</li>
-    <li>“Before”: the failed ping/SSH from the FE VM (step 7) and the effective routes without a peering route.</li>
-    <li>The peering blade showing <b>Connected · Fully synchronized</b>.</li>
-    <li>“After”: ping 10.1.0.4 succeeding and the SSH session on UHG-BE-VM01.</li>
-    <li>Optional: the non-transitive challenge result. Then a screenshot of the resource group deleted.</li>
+    <li>Your app's name and naming convention, with your VM name decoded part by part.</li>
+    <li>A screenshot of your pricing-calculator estimate.</li>
+    <li>A screenshot of the SSH session showing <code>devopsuser@&lt;your-vm-name&gt;</code>.</li>
+    <li>The output of <code>nproc</code>, <code>free -h</code> and <code>ip -4 addr show eth0</code>.</li>
+    <li>A screenshot showing the resource group deleted.</li>
   </ol>
-  <p class="sticky wide">Coming next: NSGs on peered networks (subnet and VM level), NAT Gateway, and hub-and-spoke landing zones.</p>
+  <p class="sticky wide">Next: the Day 3 lab adds a second, private VM — and the Network Security Group decides who may reach what.</p>
 </section>
 <div class="connector" aria-hidden="true"></div>
 
@@ -1048,31 +994,31 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
     <div><p class="sec-kicker">click to reveal the answer</p><h2 class="sec-title" style="margin:0">Check Your Understanding</h2></div>
     <button class="btn" type="button" id="btnTermsAll" aria-pressed="false">Open all answers</button>
   </div>
-  <h3 class="qa-group">Day 4 lab</h3><div class="qa-list"><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa1"><span class="qn">1</span><span class="term-name">Before peering, why did ping 10.1.0.4 fail?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa1"><div class="term-body"><p>The front end&#x27;s VNet had no route to 10.1.0.0/16 — the effective routes sent other private ranges to next hop None.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa2"><span class="qn">2</span><span class="term-name">Which route appeared after peering?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa2"><div class="term-body"><p>10.1.0.0/16 with next hop type VNetPeering, added automatically by Azure.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa3"><span class="qn">3</span><span class="term-name">Why did the backend VNet need 10.1.0.0/16 instead of 10.0.0.0/16?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa3"><div class="term-body"><p>Peered VNets must have non-overlapping address spaces.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa4"><span class="qn">4</span><span class="term-name">Why couldn&#x27;t your laptop SSH to 10.1.0.4 directly?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa4"><div class="term-body"><p>It&#x27;s a private IP in a VNet without a public IP; you reach it by hopping through the front-end VM.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa5"><span class="qn">5</span><span class="term-name">With the CLI, why did the first peering link show Initiated?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa5"><div class="term-body"><p>A peering needs a link on both VNets; it becomes Connected only after the reverse link is created.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa6"><span class="qn">6</span><span class="term-name">In the challenge, why couldn&#x27;t the front end reach the DB VNet?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa6"><div class="term-body"><p>Peering is non-transitive: FE↔BE and BE↔DB don&#x27;t connect FE and DB.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa7"><span class="qn">7</span><span class="term-name">Why did you make the back end&#x27;s private IP static?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa7"><div class="term-body"><p>Other systems (the front end) call it by IP; static allocation keeps 10.1.0.4 across restarts and deallocation.</p></div></div></article></div>
+  <h3 class="qa-group">Day 2 lab</h3><div class="qa-list"><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa1"><span class="qn">1</span><span class="term-name">Why create the VNet before the VM?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa1"><div class="term-body"><p>So the VM joins a network you designed (address space, subnet, names) instead of one the wizard generates, and so the build follows the hierarchy RG → VNet → subnet → VM.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa2"><span class="qn">2</span><span class="term-name">Your VNet doesn&#x27;t appear in the VM wizard. What&#x27;s wrong?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa2"><div class="term-body"><p>The VM&#x27;s region (or subscription) differs from the VNet&#x27;s. A VM can only connect to a VNet in its own region and subscription.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa3"><span class="qn">3</span><span class="term-name">Why does the VM get 10.0.1.4 and not 10.0.1.1?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa3"><div class="term-body"><p>Azure reserves five addresses in every subnet: .0 (network), .1 (gateway), .2 and .3 (Azure DNS) and the last (broadcast). The first usable is .4.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa4"><span class="qn">4</span><span class="term-name">Which resources did creating one VM produce?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa4"><div class="term-body"><p>The VM, its OS disk, a network interface, a public IP and a network security group — plus the VNet you created earlier.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa5"><span class="qn">5</span><span class="term-name">What made SSH possible from your laptop?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa5"><div class="term-body"><p>The VM had a public IP and the NSG on its NIC allowed inbound TCP 22; you then authenticated as devopsuser with the password.</p></div></div></article><article class="term qa"><h4><button class="term-head" type="button" aria-expanded="false" aria-controls="qa6"><span class="qn">6</span><span class="term-name">Why delete the resource group rather than stopping the VM?</span><span class="term-hint">answer</span></button></h4><div class="collapse" id="qa6"><div class="term-body"><p>A stopped (deallocated) VM stops compute charges, but disks and the public IP keep billing. Deleting the resource group removes everything at once.</p></div></div></article></div>
 </section>
 
 <section class="journey" id="journey" data-slide data-phase="clean" data-nav="★ Lab Recap">
   <p class="sec-kicker">the whole lab, end to end</p>
-  <h2 class="sec-title"><span class="scribble red">DAY 04 LAB RECAP</span></h2>
+  <h2 class="sec-title"><span class="scribble red">DAY 02 LAB RECAP</span></h2>
   <div class="board journey-board tape reveal">
     <div class="journey-controls">
       <button class="btn primary" type="button" id="btnPlay">▶ Play the lab story</button>
       <button class="btn" type="button" id="btnReset">↺ Reset</button>
     </div>
-    <p class="journey-caption" id="journeyCaption" aria-live="polite">Press play — from two islands to one private conversation.</p>
+    <p class="journey-caption" id="journeyCaption" aria-live="polite">Press play — from a request to a running VM, and back to nothing.</p>
     <div class="journey-map" id="journeyMap"></div>
   </div>
   <div class="closing reveal">
-    <blockquote>“Before: 100% packet loss. After: 0%. Nothing changed on either VM — only a peering between their networks.”</blockquote>
-    <div><span class="next-box">REVISE → DAY 4 CONCEPT NOTES <a href="../Azure-VNet-Peering-and-Hub-and-Spoke.html">open the notes ↗</a></span></div>
+    <blockquote>“Anyone can click Create. You named it, priced it, built it in order, proved it matched the request — and deleted it.”</blockquote>
+    <div><span class="next-box">NEXT → DAY 03 LAB · WEB VM + PRIVATE DB VM <a href="03-Lab-Web-VM-and-Private-DB-VM-Secured-with-NSG.html">open the lab ↗</a></span></div>
   </div>
 </section>
 
 </main>
 
 <footer>
-  <p class="foot-main">Day 04 Lab · Connect Frontend and Backend VNets with VNet Peering</p>
-  <p class="keys">Shortcuts: <kbd>P</kbd> presentation mode · <kbd>J</kbd> play the lab story · <kbd>←</kbd>/<kbd>→</kbd> previous/next slide (in presentation) · <kbd>Esc</kbd> close / exit · <a href="../Azure-VNet-Peering-and-Hub-and-Spoke.html">Concept notes</a> · <a href="Lab-Web-VM-and-Private-DB-VM-Secured-with-NSG.html">Day 3 lab</a></p>
+  <p class="foot-main">Day 02 Lab · Create Your First Azure VM and Connect with SSH</p>
+  <p class="keys">Shortcuts: <kbd>P</kbd> presentation mode · <kbd>J</kbd> play the lab story · <kbd>←</kbd>/<kbd>→</kbd> previous/next slide (in presentation) · <kbd>Esc</kbd> close / exit · <a href="../02-Azure-VMs-Pricing-Ports-and-NSG.html">Concept notes</a> · <a href="03-Lab-Web-VM-and-Private-DB-VM-Secured-with-NSG.html">Day 3 lab</a></p>
 </footer>
 
 <div class="present-bar" aria-label="Presentation controls" role="toolbar">
@@ -1103,19 +1049,21 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
      [display name, short answer, the problem it solves]
   ------------------------------------------------------------------ */
   var WHY_LIST = [
-    ["Frontend VNet", "Where users arrive.", "The VNet holding the user-facing tier; it is the only part with a public entry point."],
-    ["Backend VNet", "Where the business logic lives.", "A separate VNet for the back-end tier — private, with no public IP."],
-    ["Address Space", "Every network needs its own range.", "Peered VNets must not overlap: 10.0.0.0/16 and 10.1.0.0/16 can be peered; two 10.0.0.0/16 VNets cannot."],
-    ["No Route", "Separate VNets are islands.", "Without peering there is no route between them, so packets to the other VNet are dropped."],
-    ["VNet Peering", "Connect two VNets privately.", "A link that lets resources in two VNets talk over private IPs across the Microsoft backbone — no gateway, no internet."],
-    ["Microsoft Backbone", "Traffic never touches the internet.", "Peered traffic travels on Microsoft's private global network — low latency, high bandwidth."],
-    ["Effective Routes", "Proof that Azure knows the way.", "After peering, each NIC gets a system route to the peer's address space with next hop VNetPeering."],
-    ["Three Tiers", "Front end, back end, database.", "Users touch only the front end; it calls the back end, which calls the database — each tier more private than the last."],
-    ["NSG", "Peering opens the door; NSGs decide who walks in.", "Peering allows all subnets by default; NSG rules restrict which sources and ports are allowed."],
-    ["Non-transitive", "A friend of a friend is not a friend.", "A↔B and B↔C does not give A↔C. Every pair that must talk needs its own peering (or a routed hub)."],
-    ["Hub and Spoke", "One hub, many spokes.", "Spokes peer only with a central hub that holds shared services — far fewer peerings than a full mesh."],
-    ["Landing Zone", "A ready-made, governed Azure foundation.", "Hub-and-spoke networking, identity, policy and security set up once, before workloads land."],
-    ["Cleanup", "Nothing left billing.", "Delete the resource group — VNets, peerings, VMs, disks and IPs all go with it."]
+    ["Ticket", "Every request leaves a record.", "Jira / ServiceNow / a form: who asked, what for, who approved — the answer when a bill or an incident arrives later."],
+    ["Naming Convention", "A name that explains itself.", "Location · workload · environment · department · number — so USWEBPRPEA001 tells you it's a US production web server for pediatrics."],
+    ["Approvals", "Somebody must agree to pay.", "Business owner and application owner approve the spec and the monthly cost by email before anything is built."],
+    ["Pricing Calculator", "Know the monthly cost first.", "Azure's official tool prices every component — VM, disk, public IP — for the approval mail."],
+    ["VM Series", "Match the family to the workload.", "B burstable, D general purpose, E memory, F compute, L storage, H HPC, N GPU."],
+    ["Resource Group", "One container, one lifecycle.", "Holds everything for the app; delete it and every resource inside is gone — and stops billing."],
+    ["VNet", "A private network for the app.", "An isolated address space (10.0.0.0/16) in one region where the VMs live."],
+    ["Subnet", "A slice of the VNet.", "Separate tiers (web, db) into their own ranges so each gets its own rules."],
+    ["Virtual Machine", "The compute that runs the app.", "Virtual CPU, RAM, disk and NIC — accessed remotely, billed per second."],
+    ["Public IP", "Reachable from the internet.", "Only for VMs that must be reached directly; static so it never changes."],
+    ["SSH", "Remote admin login.", "Encrypted login to Linux on port 22 — the 'plumber's door' to the server."],
+    ["Ports", "Which application, on that server?", "The IP gets you to the mall; the port is the shop number: 22 SSH, 80 HTTP, 443 HTTPS, 3306 MySQL."],
+    ["NSG", "Only the right traffic gets in.", "Allow/deny rules by source, port and priority on a NIC or subnet — without touching the server."],
+    ["Private DB VM", "Databases never face the internet.", "No public IP; reachable only from the web/back-end VM inside the VNet."],
+    ["Cleanup", "Nothing left billing.", "Delete the resource group — not resource by resource."]
   ];
   var WHY = {};
   WHY_LIST.forEach(function (w) { WHY[w[0].toLowerCase()] = w; });
@@ -1299,7 +1247,7 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
     return '<li><a href="#' + t.id + '" data-target="' + t.id + '"><span class="dot" aria-hidden="true"></span>' + esc(t.getAttribute('data-nav')) + '</a></li>';
   }).join('');
   var navLinks = $$('a', navList);
-  var phaseOrder = ['prepare', 'build', 'before', 'peer', 'clean'];
+  var phaseOrder = ['prepare', 'build', 'connect', 'clean'];
   var phaseBtns = $$('.phase');
 
   function setActive(target) {
@@ -1343,16 +1291,14 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
 
   /* ---------------- THE JOURNEY map ---------------- */
   var JOURNEY = [
-    ["Resource|group", "blocks", "UHG-RG in Canada Central."],
-    ["Frontend|VNet", "net", "10.0.0.0/16 · fe-subnet."],
-    ["Backend|VNet", "net", "10.1.0.0/16 · be-subnet — no overlap."],
-    ["FE VM", "server", "Public IP, 10.0.0.4."],
-    ["BE VM", "db", "No public IP, static 10.1.0.4."],
-    ["Ping fails", "alert", "100% packet loss — no route."],
-    ["Effective|routes", "sign", "10.0.0.0/8 → None."],
-    ["Create|peering", "loop", "uhg-fe-to-be and uhg-be-to-fe."],
-    ["Connected", "check", "Fully synchronized + VNetPeering route."],
-    ["Ping + SSH|work", "term", "laptop → FE → BE."],
+    ["Choose the|name", "tag", "USWEBPRPEA001 — every character means something."],
+    ["Estimate|the cost", "calc", "About $37 a month — about 5 cents an hour."],
+    ["Resource|group", "blocks", "UHG-RG: one container, one delete."],
+    ["VNet +|subnet", "net", "uhg-vnet 10.0.0.0/16 with webapps 10.0.1.0/24."],
+    ["Create|the VM", "server", "B2s, Ubuntu, West US, SSH allowed."],
+    ["Verify", "search", "Running, public IP, private IP 10.0.1.4."],
+    ["SSH in", "term", "ssh devopsuser@public-ip."],
+    ["Look|around", "chip", "2 CPUs, 4 GB RAM, 30 GB disk — as requested."],
     ["Delete|the RG", "alert", "Nothing left running, nothing left billing."]
   ];
   var map = document.getElementById('journeyMap');
@@ -1426,7 +1372,7 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
   }
 
   function setCaption(i) {
-    if (i < 0) { caption.innerHTML = 'Press play — from two islands to one private conversation.'; return; }
+    if (i < 0) { caption.innerHTML = 'Press play — from a request to a running VM, and back to nothing.'; return; }
     var j = JOURNEY[i];
     caption.innerHTML = '<span class="step">Step ' + (i + 1) + ' / ' + JOURNEY.length + '</span> — ' + esc(j[0].replace('|', ' ')) + ': ' + esc(j[2]);
   }
@@ -1464,7 +1410,7 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
       else {
         jPlaying = false;
         jPacket.setAttribute('visibility', 'hidden');
-        caption.innerHTML = '<span class="step">Done.</span> Before: 100% loss. After: 0%. <span class="hl">Only the peering changed</span>.';
+        caption.innerHTML = '<span class="step">Done.</span> Named, priced, built, verified — <span class="hl">and deleted</span>.';
       }
     }
     jRaf = requestAnimationFrame(frame);
@@ -1614,20 +1560,29 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
     runSim();
   }
 
-  /* clickable architecture — Day 4 */
+  /* clickable architectures (two diagrams, one info panel each) */
   var HOT = {
-    "user4": ["User / admin laptop", "Someone must reach the application and manage the VMs.", "Your laptop on the internet.", "Reaches only the front-end VM's public IP; the back end is reached in a second hop.", "ssh devopsuser@<fe-public-ip>, then ssh devopsuser@10.1.0.4.", "Why can't the laptop SSH straight to 10.1.0.4?", "It's a private IP in another VNet with no public IP — not routable from the internet."],
-    "rg4": ["Resource group · UHG-RG", "Both tiers belong to one application and one lifecycle.", "A logical container for both VNets, both VMs and the peering.", "Created first; deleting it removes everything, including the peerings.", "UHG-RG in Canada Central.", "Can VNets in one RG be in different regions?", "Yes — the RG is logical. Peering them is then global peering."],
-    "fevnet": ["Frontend VNet · uhg-fe-vnet · 10.0.0.0/16", "The user-facing tier is kept in its own network.", "A VNet whose address space must not overlap the back end's.", "Created with one subnet, fe-subnet 10.0.0.0/24.", "Holds UHG-FE-VM01 at 10.0.0.4.", "Why 10.0.0.0/16 and 10.1.0.0/16?", "Peered VNets must have non-overlapping address spaces."],
-    "bevnet": ["Backend VNet · uhg-be-vnet · 10.1.0.0/16", "Business logic is isolated from the internet-facing tier.", "A second VNet with its own, non-overlapping range.", "Created with be-subnet 10.1.0.0/24.", "Holds UHG-BE-VM01 at 10.1.0.4.", "Can two VNets use the same range?", "Yes, if they never need to connect — but then they can't be peered."],
-    "fesub": ["fe-subnet · 10.0.0.0/24", "VMs need a subnet to get an IP.", "The first /24 of the front-end VNet.", "Azure reserves 5 addresses; the first VM gets .4.", "UHG-FE-VM01 → 10.0.0.4.", "Can you resize a subnet later?", "Only while no resources are using it."],
-    "besub": ["be-subnet · 10.1.0.0/24", "The back-end VMs need their own range.", "The first /24 of the back-end VNet.", "First VM gets 10.1.0.4.", "UHG-BE-VM01 → 10.1.0.4.", "After peering, which subnets of the BE VNet can FE reach?", "All of them by default — restrict with NSGs if needed."],
-    "fevm": ["UHG-FE-VM01 (front end)", "Users need an entry point.", "Ubuntu VM with a public IP and private IP 10.0.0.4.", "The only VM reachable from the internet; it calls the back end over the private network.", "The calculator's screen: takes 3 and 4, shows 7.", "Why put only the front end in public?", "Smallest attack surface: back end and database stay private."],
-    "bevm": ["UHG-BE-VM01 (back end)", "Calculations and logic shouldn't be exposed.", "Ubuntu VM with private IP 10.1.0.4 and no public IP.", "Reachable only after peering, from the front-end VNet.", "Computes 3 + 4 = 7 and records it in the database.", "How does the front end call the back end?", "By private IP (or private DNS name) and port, over the peering."],
-    "pip4": ["Public IP on the front end", "Users and admins must reach the front end.", "Standard static public IP on UHG-FE-VM01's NIC.", "Copy it from Overview; SSH to it.", "Hop 1 of the two-hop SSH.", "Does the back end need one?", "No — that is the point of the design."],
-    "nopip4": ["No public IP on the back end", "Nothing on the internet should reach the back end directly.", "Public IP: None in the Networking tab.", "The only path in is from a peered VNet (or a jump host / Bastion).", "From your laptop, 10.1.0.4 is unreachable.", "What makes a VM 'private' at creation?", "Setting Public IP to None — the only change needed."],
-    "peer": ["VNet peering", "Two separate VNets have no route between them.", "A pair of peering links (FE→BE and BE→FE) that join the address spaces.", "VNet → Peerings → + Add → pick the remote VNet → allow access both ways → Add.", "Status: Connected · Fully synchronized. Ping 10.1.0.4 now works.", "Is peering transitive?", "No. A↔B and B↔C does not connect A and C."],
-    "backbone": ["Microsoft backbone network", "Peered traffic must stay private and fast.", "Microsoft's private global network between its datacenters.", "Peering traffic rides it — never the public internet, no gateway in the path.", "Same-region and global peering both use it.", "Is peering traffic encrypted?", "It stays on Microsoft's private network, isolated per customer. Add TLS in the application (or VNet encryption) if data-in-transit encryption is required."]
+    "laptop": ["Your laptop", "Admins manage the VM remotely.", "Mac Terminal or Windows Command Prompt — no PuTTY needed.", "ssh devopsuser@<public-ip> → accept the fingerprint → password.", "Assignment 1: screenshot of the logged-in prompt.", "What port does SSH use?", "TCP 22 (RDP for Windows uses 3389)."],
+    "rg": ["Resource group · UHG-RG", "Everything for this app should share one lifecycle and one delete button.", "A logical container; its own region only stores metadata.", "Create it first; delete it last — deleting it removes everything inside.", "UHG-RG holds the VNet, NIC, public IP, disk, NSG and VM.", "Must resources be in the RG's region?", "No. The RG is logical; resources can be in any region."],
+    "vnet": ["VNet · uhg-vnet · 10.0.0.0/16", "The VM needs a private network you control.", "An isolated network in one region with 65,536 addresses.", "Created before the VM; the VM must be in the same region.", "uhg-vnet in West US.", "Why doesn't my VNet show in the VM wizard?", "The VM's region (or subscription) differs from the VNet's."],
+    "subnet": ["Subnet · webapps · 10.0.1.0/24", "Different tiers need their own ranges and rules.", "A /24 slice: 256 addresses, 251 usable.", "Azure reserves .0, .1, .2, .3 and .255 — the first VM gets .4.", "USWEBPRPEA001 gets 10.0.1.4.", "How many usable IPs in a /24 Azure subnet?", "251 (256 minus 5 reserved)."],
+    "vm": ["VM · USWEBPRPEA001", "The customer asked for a server to host a web app.", "Standard_B2s: 2 vCPU, 4 GB RAM, Ubuntu, 30 GB OS disk.", "Named by convention, priced, approved, then created in the subnet.", "US · WEB · PR · PEA · 001.", "Why B-series here?", "Low-cost burstable compute is enough for a small web front end; resize later if needed."],
+    "pip": ["Public IP", "Users and admins must reach this VM from the internet.", "A separate Azure resource attached to the NIC; Standard SKU, static.", "Created in the Networking tab; copied from Overview for SSH.", "≈ $2–4 a month on top of the VM.", "Static or dynamic for public apps?", "Static — it must not change after a reboot."],
+    "nsga": ["NSG on the NIC", "Even with a public IP, only allowed ports are reachable.", "Network security group created by the wizard with an SSH rule.", "Allow selected ports → SSH (22) → priority 300 rule.", "Port 80 isn't open yet — that comes on Day 3.", "Is 22 open to Any OK in production?", "No — restrict to known IPs, use keys, or use Bastion."],
+    "calc": ["Cost estimate", "Nobody approves a number they haven't seen.", "Pricing Calculator: VM + disk + public IP.", "≈ $32.56 VM + $1.54 disk + $2 IP ≈ $36.72 / month.", "Screenshot attached to the approval mail.", "How do you estimate Azure cost?", "Azure Pricing Calculator before; Cost Management after."],
+    "tagsA": ["Name + tags", "Find the owner, environment and cost centre instantly.", "A naming convention plus name:value tags.", "Tags tab in the wizard (owner, cost-center, environment, created-on).", "Filter All resources by requested-by.", "Are tags inherited from the RG?", "Not by default — apply them per resource or with Azure Policy."],
+    "user2": ["Internet user", "Customers must reach the web application.", "Anyone on the internet with a browser.", "http://vm1-public-ip → NSG rule 301 allows port 80 → Apache.", "Apache2 Default Page loads once port 80 is allowed.", "Why did the page hang before?", "No inbound rule allowed TCP 80, so DenyAllInBound applied."],
+    "admin2": ["Admin", "Someone must manage both VMs.", "An engineer with the VM password (or key).", "SSH to vm1's public IP (22), then SSH from vm1 to vm2's private IP.", "ssh devopsuser@10.0.1.4 from web-vm.", "How do admins reach a VM with no public IP?", "Through another VM in the VNet (a jump host), or Azure Bastion / VPN."],
+    "rg2": ["Resource group · webapp-rg", "One app, one container, one delete.", "Holds both VMs, the VNet, NICs, disks, NSGs and the public IP.", "Created first in Canada Central.", "Delete it after the lab.", "How do you clean up a lab?", "Delete the resource group."],
+    "vnet2": ["VNet · web-vnet · 10.0.0.0/16", "Both tiers need private addresses in one network.", "One VNet, two subnets starting at 10.0.0.0 — no wasted range.", "Every VM inside can talk to every other by default (AllowVnetInBound).", "web-vm reached db-vm with no rules at all.", "Can VMs in different subnets of one VNet talk by default?", "Yes — until NSG rules restrict it."],
+    "sn1": ["SN1 · web-subnet · 10.0.0.0/24", "The public-facing tier gets its own range.", "Subnet for web servers.", "web-vm gets 10.0.0.4.", "Later: a load balancer in front, no VM public IPs.", "Why separate web and DB subnets?", "Different exposure, different rules — and a smaller blast radius."],
+    "sn2": ["SN2 · db-subnet · 10.0.1.0/24", "The database tier must be isolated.", "Subnet for database servers, with its own NSG.", "db-subnet-nsg associated at subnet level.", "Only 10.0.0.4 may SSH in.", "Where should the DB tier's NSG go?", "On the subnet, so every DB VM added later is covered."],
+    "vm1": ["vm1 · web-vm", "Hosts the web application.", "Ubuntu + Apache, 32 GB data disk, public IP, tags.", "apt update → apt install apache2 -y → allow port 80.", "Apache default page in the browser.", "Apache is running but the site doesn't load. Why?", "No NSG rule allowing TCP 80, or a lower-numbered deny."],
+    "pip2": ["Public IP — yes", "Users must reach the web tier.", "Static Standard public IP on web-vm's NIC.", "Copy it from Overview; browse http://<ip>.", "Users → port 80; admin → port 22.", "Does a public IP alone make the app reachable?", "No — the NSG must also allow the port."],
+    "nsg1": ["NSG on web-vm", "Only SSH and HTTP should be reachable.", "Rules: SSH 22 (300), Allow-HTTP 80 (301).", "Flip 301 to Deny and the page stops loading.", "Inbound rules for web-vm-nsg.", "Lower priority number — evaluated first or last?", "First. The first matching rule wins."],
+    "vm2": ["vm2 · db-vm", "Databases must not face the internet.", "Ubuntu VM in db-subnet, 10.0.1.4, no public IP.", "Reachable only from inside the VNet.", "ssh devopsuser@10.0.1.4 from web-vm.", "How do you secure a DB VM?", "No public IP, own subnet, NSG allowing only the app tier on the DB port."],
+    "nopip": ["Public IP — no", "No direct path from the internet.", "Public IP: None in the Networking tab.", "Internet traffic can't reach it at all; admin goes via web-vm.", "From your laptop, 10.0.1.4 is unreachable.", "Can a VM without a public IP reach the internet?", "Only through NAT Gateway, a firewall, or (legacy) default outbound access."],
+    "nsg2": ["NSG on db-subnet", "Even inside the VNet, only the right source should get in.", "db-subnet-nsg with rule SSH-from-web at priority 100.", "Deny → SSH hangs; Allow → password prompt.", "Add Deny VirtualNetwork at 200 so only web-vm gets through.", "Why add a deny for VirtualNetwork?", "To override the default AllowVnetInBound (65000)."]
   };
   function showHot(el) {
     var key = el.getAttribute('data-hot');
@@ -1656,27 +1611,6 @@ az group exists --name $RG      # repeat until it prints false</code></pre></div
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); showHot(g); }
     });
   });
-
-  /* mesh vs hub-and-spoke calculator */
-  var meshIn = document.getElementById('meshN');
-  function polar(cx, cy, r, i, n) { var a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
-  function drawMesh() {
-    var n = +meshIn.value, W = 300, H = 260, cx = 150, cy = 130, r = 100, i, j, p, q, s = '';
-    var pts = []; for (i = 0; i < n; i++) pts.push(polar(cx, cy, r, i, n));
-    for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) { p = pts[i]; q = pts[j]; s += '<line x1="' + f(p[0]) + '" y1="' + f(p[1]) + '" x2="' + f(q[0]) + '" y2="' + f(q[1]) + '"/>'; }
-    var nodes = pts.map(function (p, k) { return '<circle cx="' + f(p[0]) + '" cy="' + f(p[1]) + '" r="13"/><text x="' + f(p[0]) + '" y="' + f(p[1] + 5) + '">' + String.fromCharCode(65 + k) + '</text>'; }).join('');
-    document.getElementById('meshSvg').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="mesh-svg" role="img" aria-label="Full mesh of ' + n + ' VNets"><g class="ml">' + s + '</g><g class="mn">' + nodes + '</g></svg>';
-    var hs = '', hp = [cx, cy];
-    var spk = []; for (i = 0; i < n; i++) spk.push(polar(cx, cy, r, i, n));
-    spk.forEach(function (p) { hs += '<line x1="' + f(hp[0]) + '" y1="' + f(hp[1]) + '" x2="' + f(p[0]) + '" y2="' + f(p[1]) + '"/>'; });
-    var hn = spk.map(function (p, k) { return '<circle cx="' + f(p[0]) + '" cy="' + f(p[1]) + '" r="13"/><text x="' + f(p[0]) + '" y="' + f(p[1] + 5) + '">' + String.fromCharCode(65 + k) + '</text>'; }).join('') +
-      '<circle class="hub" cx="' + cx + '" cy="' + cy + '" r="22"/><text x="' + cx + '" y="' + (cy + 5) + '">HUB</text>';
-    document.getElementById('hubSvg').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="mesh-svg" role="img" aria-label="Hub and spoke with ' + n + ' spokes"><g class="ml">' + hs + '</g><g class="mn">' + hn + '</g></svg>';
-    document.getElementById('meshOut').innerHTML = '<b>' + n + '</b> workload VNets → full mesh needs <b class="red">' + (n * (n - 1) / 2) + '</b> peerings · hub-and-spoke needs <b class="green">' + n + '</b> (one per spoke) plus one hub VNet.';
-    document.getElementById('meshNv').textContent = n;
-  }
-  if (meshIn) { meshIn.addEventListener('input', drawMesh); drawMesh(); }
-
 
   /* copy buttons */
   $$('.copy-btn').forEach(function (b) {

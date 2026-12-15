@@ -954,8 +954,8 @@
 			"typeName": "shape"
 		},
 		{
-			"x": 64.52854138658188,
-			"y": 7603.1531106259245,
+			"x": 67.77382691730293,
+			"y": 7606.3983961566455,
 			"rotation": 0,
 			"isLocked": false,
 			"opacity": 1,
@@ -2331,6 +2331,48 @@
 			"typeName": "shape"
 		},
 		{
+			"x": 977.301906083539,
+			"y": 7849.9954550008215,
+			"rotation": 0,
+			"isLocked": false,
+			"opacity": 1,
+			"meta": {},
+			"id": "shape:Eb6wEokPDqlYjf0lwi3UV",
+			"type": "text",
+			"props": {
+				"color": "black",
+				"size": "l",
+				"w": 129.28125,
+				"font": "draw",
+				"textAlign": "start",
+				"autoSize": true,
+				"scale": 1,
+				"richText": {
+					"type": "doc",
+					"attrs": {
+						"dir": "auto"
+					},
+					"content": [
+						{
+							"type": "paragraph",
+							"attrs": {
+								"dir": "auto"
+							},
+							"content": [
+								{
+									"type": "text",
+									"text": "gpt 5.5"
+								}
+							]
+						}
+					]
+				}
+			},
+			"parentId": "page:page",
+			"index": "b12gvj",
+			"typeName": "shape"
+		},
+		{
 			"x": -198.3616867683557,
 			"y": 1784.1799031849282,
 			"rotation": 0,
@@ -2370,10 +2412,10 @@
 			"typeName": "shape"
 		},
 		{
-			"editingShapeId": null,
+			"editingShapeId": "shape:5xAhy1EKuExcaEmF7gG0M",
 			"croppingShapeId": null,
 			"selectedShapeIds": [
-				"shape:hl59ptNrg46MFyjX0E6yE"
+				"shape:5xAhy1EKuExcaEmF7gG0M"
 			],
 			"hoveredShapeId": null,
 			"erasingShapeIds": [],
@@ -4917,7 +4959,7 @@
 							"content": [
 								{
 									"type": "text",
-									"text": "GPU"
+									"text": "CPU"
 								}
 							]
 						}
@@ -5740,6 +5782,48 @@
 			},
 			"parentId": "page:page",
 			"index": "b0IbE2",
+			"typeName": "shape"
+		},
+		{
+			"x": 1287.2266742673912,
+			"y": 7845.12752670474,
+			"rotation": 0,
+			"isLocked": false,
+			"opacity": 1,
+			"meta": {},
+			"id": "shape:5xAhy1EKuExcaEmF7gG0M",
+			"type": "text",
+			"props": {
+				"color": "black",
+				"size": "l",
+				"w": 170.671875,
+				"font": "draw",
+				"textAlign": "start",
+				"autoSize": true,
+				"scale": 1,
+				"richText": {
+					"type": "doc",
+					"attrs": {
+						"dir": "auto"
+					},
+					"content": [
+						{
+							"type": "paragraph",
+							"attrs": {
+								"dir": "auto"
+							},
+							"content": [
+								{
+									"type": "text",
+									"text": "Azure AI"
+								}
+							]
+						}
+					]
+				}
+			},
+			"parentId": "page:page",
+			"index": "b132Tv",
 			"typeName": "shape"
 		},
 		{

@@ -3268,8 +3268,8 @@
 			"typeName": "shape"
 		},
 		{
-			"x": 9152.495772623915,
-			"y": -9065.420395847294,
+			"x": 11840.836616149505,
+			"y": -7428.754828449222,
 			"z": 0.05,
 			"meta": {},
 			"id": "camera:page:page",
@@ -6502,8 +6502,10 @@
 		{
 			"editingShapeId": null,
 			"croppingShapeId": null,
-			"selectedShapeIds": [],
-			"hoveredShapeId": "shape:KalGc7YTefPjXu9gF4TO-",
+			"selectedShapeIds": [
+				"shape:waCIvD67Hp-j2SEOSGjBy"
+			],
+			"hoveredShapeId": null,
 			"erasingShapeIds": [],
 			"hintingShapeIds": [],
 			"focusedGroupId": null,
@@ -14923,8 +14925,8 @@
 			"screenBounds": {
 				"x": 0,
 				"y": 0,
-				"w": 1374.1666259765625,
-				"h": 773.3333129882812
+				"w": 1643,
+				"h": 937
 			},
 			"insets": [
 				false,
@@ -14939,7 +14941,7 @@
 			"isChatting": false,
 			"highlightedUserIds": [],
 			"isFocused": true,
-			"devicePixelRatio": 1.2000000476837158,
+			"devicePixelRatio": 1,
 			"isCoarsePointer": false,
 			"isHoveringCanvas": null,
 			"openMenus": [],
